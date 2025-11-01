@@ -213,9 +213,10 @@ const App: React.FC = () => {
             auditLog
         );
         let status: 'approved' | 'pending_review' | 'rejected';
-        if (profile.riskLevel === 'low' || profile.riskLevel === 'Low') {
+        const riskLevelStr = String(profile.riskLevel).toLowerCase();
+        if (riskLevelStr === 'low') {
             status = 'approved';
-        } else if (profile.riskLevel === 'medium' || profile.riskLevel === 'Medium') {
+        } else if (riskLevelStr === 'medium') {
             status = 'pending_review';
         } else {
             status = 'rejected';
@@ -238,6 +239,34 @@ const App: React.FC = () => {
     const goHome = () => {
         window.location.href = '/';
   };
+
+    const handleNext = () => {
+        if (currentStep < KYCStep.RESULT) {
+            setCurrentStep((prev) => (prev + 1) as KYCStep);
+        }
+    };
+
+    const handlePrevious = () => {
+        if (currentStep > KYCStep.ID_UPLOAD) {
+            setCurrentStep((prev) => (prev - 1) as KYCStep);
+            setError(null);
+        }
+    };
+
+    const canProceedToNext = () => {
+        switch (currentStep) {
+            case KYCStep.ID_UPLOAD:
+                return extractedIdData !== null && idDocumentFile !== null;
+            case KYCStep.SELFIE_UPLOAD:
+                return selfieVerificationResult !== null && selfieFile !== null;
+            case KYCStep.ADDRESS_UPLOAD:
+                return extractedAddressData !== null && addressDocumentFile !== null;
+            case KYCStep.REVIEW:
+                return false; // Review step uses Confirm button
+            default:
+                return false;
+        }
+    };
 
     return (
       <div
@@ -409,9 +438,66 @@ const App: React.FC = () => {
                             {currentStep === 4 &&
                                 <ReviewStep idData={extractedIdData} addressData={extractedAddressData}
                                             selfieResult={selfieVerificationResult} onConfirm={handleConfirmAndAssess}
-                                            onRestart={resetState} isLoading={isLoading}/>}
+                                            onRestart={resetState} isLoading={isLoading} onPrevious={handlePrevious}/>}
                             {currentStep === 5 &&
                                 <ResultStep result={kycResult} auditLog={auditLog} onRestart={resetState}/>}
+
+                            {/* Error Display */}
+                            {error && (
+                                <motion.div
+                                    initial={{opacity: 0, y: -10}}
+                                    animate={{opacity: 1, y: 0}}
+                                    className="mt-6 p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl flex items-start gap-3"
+                                >
+                                    <ExclamationTriangleIcon
+                                        className="w-5 h-5 text-red-600 dark:text-red-400 flex-shrink-0 mt-0.5"/>
+                                    <div className="flex-1">
+                                        <h4 className="text-sm font-semibold text-red-800 dark:text-red-300 mb-1">Error</h4>
+                                        <p className="text-sm text-red-700 dark:text-red-400">{error}</p>
+                                    </div>
+                                    <button
+                                        onClick={() => setError(null)}
+                                        className="text-red-600 dark:text-red-400 hover:text-red-800 dark:hover:text-red-200 transition-colors"
+                                    >
+                                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                                                  d="M6 18L18 6M6 6l12 12"/>
+                                        </svg>
+                                    </button>
+                                </motion.div>
+                            )}
+                            {/* Navigation Buttons - Only show on steps 1-3 */}
+                            {currentStep < KYCStep.REVIEW && (
+                                <div className="flex justify-between mt-8">
+                                    {currentStep > KYCStep.ID_UPLOAD ? (
+                                        <button
+                                            onClick={handlePrevious}
+                                            disabled={isLoading}
+                                            className="flex items-center gap-2 bg-white dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 font-semibold py-2.5 px-5 rounded-lg shadow-md border border-gray-300 dark:border-gray-600 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                                        >
+                                            <svg className="w-5 h-5" fill="none" stroke="currentColor"
+                                                 viewBox="0 0 24 24">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                                                      d="M15 19l-7-7 7-7"/>
+                                            </svg>
+                                            Previous
+                                        </button>
+                                    ) : (
+                                        <div></div>
+                                    )}
+                                    <button
+                                        onClick={handleNext}
+                                        disabled={!canProceedToNext() || isLoading}
+                                        className="flex items-center gap-2 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-semibold py-2.5 px-5 rounded-lg shadow-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed ml-auto"
+                                    >
+                                        Next
+                                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                                                  d="M9 5l7 7-7 7"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                            )}
                         </div>
                     </div>
                 </motion.div>

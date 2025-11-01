@@ -5,6 +5,12 @@ import bcrypt from 'bcryptjs';
 import {applications, Application} from '../models/applicationStore.js';
 import {ApplicationRepository} from '../repositories/applicationRepository.js';
 import {generateToken, AuthRequest} from '../middleware/auth.js';
+import {
+    logUserLogin,
+    logApplicationViewed,
+    logApplicationDecision,
+    logDashboardAccess
+} from '../utils/auditHelper.js';
 
 // Initialize repository
 const appRepo = new ApplicationRepository();
@@ -35,12 +41,14 @@ export const login = async (req: Request, res: Response) => {
         // Find admin user
         const admin = adminUsers.get(username);
         if (!admin) {
+            logUserLogin(username, false, req, undefined, 'Invalid username');
             return res.status(401).json({error: 'Invalid credentials.'});
         }
 
         // Verify password
         const isValidPassword = await bcrypt.compare(password, admin.passwordHash);
         if (!isValidPassword) {
+            logUserLogin(username, false, req, undefined, 'Invalid password');
             return res.status(401).json({error: 'Invalid credentials.'});
         }
 
@@ -50,6 +58,8 @@ export const login = async (req: Request, res: Response) => {
             username: admin.username,
             role: admin.role
         });
+
+        logUserLogin(admin.username, true, req, admin.id);
 
         res.status(200).json({
             success: true,
@@ -73,6 +83,8 @@ export const login = async (req: Request, res: Response) => {
 export const getApplications = async (req: AuthRequest, res: Response) => {
     try {
         const statusFilter = req.query.status as string;
+
+        logDashboardAccess(req);
 
         // Try database first
         try {
@@ -109,6 +121,8 @@ export const getApplications = async (req: AuthRequest, res: Response) => {
 export const getApplicationById = async (req: AuthRequest, res: Response) => {
     try {
         const {id} = req.params;
+
+        logApplicationViewed(id, req);
 
         // Try database first
         try {
@@ -150,6 +164,8 @@ export const updateApplicationStatus = async (req: AuthRequest, res: Response) =
         }
 
         const reviewedBy = req.user?.username || 'admin';
+
+        logApplicationDecision(id, decision.toLowerCase(), notes, req);
 
         // Try database update first
         try {

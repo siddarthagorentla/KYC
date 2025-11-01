@@ -10,6 +10,7 @@ import {
     updateApplicationStatus,
     createAdminUser
 } from './controllers/adminController.js';
+import {getAllAuditLogs, getApplicationAudit, getAuditStats, exportAuditLogs} from './controllers/auditController.js';
 import {authMiddleware} from './middleware/auth.js';
 import {testConnection} from './config/database.js';
 
@@ -20,8 +21,8 @@ const PORT = process.env.PORT || 8000;
 
 // Middleware
 app.use(cors());
-app.use(express.json());
-app.use(express.urlencoded({extended: true}));
+app.use(express.json({limit: '50mb'}));
+app.use(express.urlencoded({limit: '50mb', extended: true}));
 
 // Configure multer for file uploads
 const upload = multer({
@@ -51,6 +52,12 @@ app.get('/api/admin/applications', authMiddleware, getApplications);
 app.get('/api/admin/applications/:id', authMiddleware, getApplicationById);
 app.post('/api/admin/applications/:id/decision', authMiddleware, updateApplicationStatus);
 app.post('/api/admin/users', authMiddleware, createAdminUser);
+
+// Protected routes - Audit endpoints (require authentication)
+app.get('/api/admin/audit/logs', authMiddleware, getAllAuditLogs);
+app.get('/api/admin/audit/applications/:id', authMiddleware, getApplicationAudit);
+app.get('/api/admin/audit/stats', authMiddleware, getAuditStats);
+app.get('/api/admin/audit/export', authMiddleware, exportAuditLogs);
 
 // Start server and test database connection
 app.listen(PORT, async () => {

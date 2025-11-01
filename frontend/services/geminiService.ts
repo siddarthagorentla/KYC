@@ -42,7 +42,7 @@ export const extractAndVerifyDocument = async (
 
   try {
     // Use the absolute URL to your backend
-    const response = await fetch(`${API_BASE_URL}/api/extract-document`, {
+      const response = await fetch(`${API_BASE_URL}/api/gemini/extract-document`, {
       method: 'POST',
       body: formData,
     });
@@ -67,7 +67,7 @@ export const verifySelfie = async (idFile: File, selfieFile: File): Promise<Self
 
     try {
         // Use the absolute URL to your backend
-        const response = await fetch(`${API_BASE_URL}/api/verify-selfie`, {
+        const response = await fetch(`${API_BASE_URL}/api/gemini/verify-selfie`, {
             method: 'POST',
             body: formData,
         });
@@ -100,7 +100,7 @@ export const assessRisk = async (
 ): Promise<RiskProfile & { applicationId?: string }> => {
     try {
         // Use the absolute URL to your backend
-        const response = await fetch(`${API_BASE_URL}/api/assess-risk`, {
+        const response = await fetch(`${API_BASE_URL}/api/gemini/assess-risk`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -133,7 +133,7 @@ export const assessRisk = async (
 export const sendChatMessage = async (message: string, history: any[]) => {
     try {
         // Use the absolute URL to your backend
-        const response = await fetch(`${API_BASE_URL}/api/chat`, {
+        const response = await fetch(`${API_BASE_URL}/api/gemini/chat`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ message, history }),

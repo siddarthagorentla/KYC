@@ -2,9 +2,17 @@
 
 import { Request, Response } from 'express';
 import { GoogleGenerativeAI, Part, GenerationConfig } from '@google/generative-ai';
-import {applications} from '../models/applicationStore.js';
+import {applications, Application} from '../models/applicationStore.js';
 import {ApplicationRepository} from '../repositories/applicationRepository.js';
 import crypto from 'crypto';
+import {
+    logApplicationSubmission,
+    logDocumentUpload,
+    logDocumentExtraction,
+    logRiskAssessment,
+    logFaceVerification,
+    logSystemError
+} from '../utils/auditHelper.js';
 
 // Initialize repository
 const appRepo = new ApplicationRepository();
@@ -96,9 +104,11 @@ export const extractDocument = async (req: Request, res: Response) => {
         });
         
         const data = JSON.parse(result.response.text());
+        logDocumentExtraction('temp-doc-id', documentType, true, data);
         res.status(200).json(data);
 
     } catch (error) {
+        logSystemError(error as Error, 'Error in extractDocument');
         console.error('Error in extractDocument:', error);
         res.status(500).json({ error: 'Failed to process the document.' });
     }
@@ -147,9 +157,11 @@ export const verifySelfieWithAI = async (req: Request, res: Response) => {
         });
 
         const data = JSON.parse(result.response.text());
+        logFaceVerification('temp-app-id', data.isMatch, data.confidence, data.notes);
         res.status(200).json(data);
 
     } catch (error) {
+        logSystemError(error as Error, 'Error in verifySelfieWithAI');
         console.error('Error in verifySelfieWithAI:', error);
         res.status(500).json({ error: 'Failed to verify selfie.' });
     }
@@ -222,7 +234,7 @@ export const assessRiskWithAI = async (req: Request, res: Response) => {
         });
 
         const riskProfile = JSON.parse(result.response.text());
-
+        logRiskAssessment('temp-app-id', riskProfile.riskLevel.toLowerCase() as 'low' | 'medium' | 'high', 0.5, riskProfile.justification);
         // Determine status based on risk level (lowercase to match database constraint)
         let status: 'approved' | 'pending_review' | 'rejected';
         if (riskProfile.riskLevel === 'low' || riskProfile.riskLevel === 'Low') {
@@ -235,7 +247,7 @@ export const assessRiskWithAI = async (req: Request, res: Response) => {
 
         // Create application object
         const applicationId = crypto.randomUUID();
-        const application = {
+        const application: Application = {
             id: applicationId,
             status,
             submittedAt: new Date().toISOString(),
@@ -251,6 +263,7 @@ export const assessRiskWithAI = async (req: Request, res: Response) => {
 
         // Save to in-memory store (always works)
         applications.set(applicationId, application);
+        logApplicationSubmission(applicationId, req, application);
         console.log(`✅ Application ${applicationId} saved to memory`);
 
         // Try to save to database (fallback if fails)
@@ -265,6 +278,7 @@ export const assessRiskWithAI = async (req: Request, res: Response) => {
         res.status(200).json({...riskProfile, applicationId});
 
     } catch (error) {
+        logSystemError(error as Error, 'Error in assessRiskWithAI');
         console.error('Error in assessRiskWithAI:', error);
         res.status(500).json({ error: 'Failed to assess risk.' });
     }
@@ -302,6 +316,7 @@ export const handleChat = async (req: Request, res: Response) => {
         res.status(200).json({ response: text });
 
     } catch (error) {
+        logSystemError(error as Error, 'Error in handleChat');
         console.error('Error in handleChat:', error);
         res.status(500).json({ error: 'Failed to get chat response.' });
     }

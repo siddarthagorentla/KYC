@@ -23,7 +23,7 @@ const AdminLogin: React.FC<AdminLoginProps> = ({onLoginSuccess}) => {
 
         try {
             const response = await adminLogin(username, password);
-            localStorage.setItem('adminToken', response.token);
+            localStorage.setItem('kyc_admin_token', response.token);
             onLoginSuccess();
         } catch (err) {
             setError(err instanceof Error ? err.message : 'Login failed');

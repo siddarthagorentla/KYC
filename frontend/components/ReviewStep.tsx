@@ -12,6 +12,7 @@ interface ReviewStepProps {
   onConfirm: () => void;
   onRestart: () => void;
   isLoading: boolean;
+    onPrevious?: () => void;
 }
 
 interface DataRowProps {
@@ -27,7 +28,15 @@ const DataRow: React.FC<DataRowProps> = ({ label, value, isHighlighted }) => (
     </div>
 );
 
-const ReviewStep: React.FC<ReviewStepProps> = ({ idData, addressData, selfieResult, onConfirm, onRestart, isLoading }) => {
+const ReviewStep: React.FC<ReviewStepProps> = ({
+                                                   idData,
+                                                   addressData,
+                                                   selfieResult,
+                                                   onConfirm,
+                                                   onRestart,
+                                                   isLoading,
+                                                   onPrevious
+                                               }) => {
   const name1 = idData?.fullName?.trim().toLowerCase();
   const name2 = addressData?.fullName?.trim().toLowerCase();
   const namesMismatch = !!(name1 && name2 && name1 !== name2);
@@ -102,7 +111,7 @@ const ReviewStep: React.FC<ReviewStepProps> = ({ idData, addressData, selfieResu
       </div>
 
 
-      <div className="mt-8 flex flex-col-reverse sm:flex-row justify-between gap-4">
+        <div className="mt-8 flex flex-col sm:flex-row justify-between gap-4">
         <button
           type="button"
           onClick={onRestart}
@@ -110,6 +119,19 @@ const ReviewStep: React.FC<ReviewStepProps> = ({ idData, addressData, selfieResu
         >
           Start Over
         </button>
+          {onPrevious && (
+              <button
+                  type="button"
+                  onClick={onPrevious}
+                  disabled={isLoading}
+                  className="w-full sm:w-auto flex items-center gap-2 rounded-md bg-white dark:bg-slate-600 px-4 py-2.5 text-sm font-semibold text-gray-900 dark:text-gray-200 shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-slate-500 hover:bg-gray-50 dark:hover:bg-slate-500 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7"/>
+                  </svg>
+                  Back to Edit
+              </button>
+          )}
         <button
           type="button"
           onClick={onConfirm}

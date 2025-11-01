@@ -9,7 +9,7 @@ const Admin: React.FC = () => {
 
     useEffect(() => {
         // Check if admin is already logged in
-        const token = localStorage.getItem('adminToken');
+        const token = localStorage.getItem('kyc_admin_token');
         if (token) {
             setIsAuthenticated(true);
         }
@@ -20,7 +20,7 @@ const Admin: React.FC = () => {
     };
 
     const handleLogout = () => {
-        localStorage.removeItem('adminToken');
+        localStorage.removeItem('kyc_admin_token');
         setIsAuthenticated(false);
     };
 
