@@ -1,0 +1,38 @@
+export enum KYCStep {
+  ID_UPLOAD = 1,
+  SELFIE_UPLOAD = 2,
+  ADDRESS_UPLOAD = 3,
+  REVIEW = 4,
+  RESULT = 5,
+}
+
+export interface DocumentData {
+  fullName?: string;
+  dateOfBirth?: string;
+  documentId?: string;
+  address?: string;
+  isValid: boolean;
+  validationNotes: string;
+}
+
+export interface SelfieVerificationResult {
+    isMatch: boolean;
+    confidence: string;
+    notes: string;
+}
+
+export enum RiskLevel {
+    LOW = 'Low',
+    MEDIUM = 'Medium',
+    HIGH = 'High'
+}
+
+export interface RiskProfile {
+    riskLevel: RiskLevel;
+    justification: string;
+}
+
+export interface KYCResult {
+    status: 'Approved' | 'Pending Review' | 'Rejected';
+    profile: RiskProfile;
+}

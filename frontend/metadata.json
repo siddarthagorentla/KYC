@@ -1,0 +1,7 @@
+{
+  "name": "AI-Powered KYC Verification",
+  "description": "An intelligent KYC (Know Your Customer) solution that streamlines the customer onboarding experience by automating document verification, data extraction, and risk assessment using AI.",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}

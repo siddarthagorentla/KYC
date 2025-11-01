@@ -1,0 +1,131 @@
+// services/geminiService.ts
+
+// This file is the API client for the frontend. It is the only place
+// where network requests to your backend server should be made.
+
+// THE FIX: Change the path from './types' to '../types' to go up one directory.
+import { DocumentData, RiskProfile, SelfieVerificationResult } from '../types';
+
+// Define the base URL of your backend server.
+// This makes it easy to change if your port is different or for production.
+const API_BASE_URL = 'http://localhost:8000';
+
+/**
+ * A helper function to handle responses from our backend API.
+ * It checks if the response was successful and throws an error with a clear message if not.
+ * @param response The Fetch API Response object.
+ * @returns The JSON data from the response.
+ */
+async function handleApiResponse(response: Response) {
+  if (!response.ok) {
+    // Try to get a specific error message from the backend's JSON response
+    const errorData = await response.json().catch(() => ({})); // Use empty object if JSON parsing fails
+    const errorMessage = errorData.error || `Server responded with status: ${response.status}`;
+    throw new Error(errorMessage);
+  }
+  return response.json();
+}
+
+/**
+ * Sends a document file to the backend for extraction and verification.
+ * @param file The image file of the document.
+ * @param documentType The type of document ('ID' or 'Address Proof').
+ * @returns A promise that resolves to the extracted DocumentData.
+ */
+export const extractAndVerifyDocument = async (
+  file: File,
+  documentType: 'ID' | 'Address Proof'
+): Promise<DocumentData> => {
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('documentType', documentType);
+
+  try {
+    // Use the absolute URL to your backend
+    const response = await fetch(`${API_BASE_URL}/api/extract-document`, {
+      method: 'POST',
+      body: formData,
+    });
+    return handleApiResponse(response);
+  } catch (error) {
+    console.error("Error processing document via backend:", error);
+    // Provide a user-friendly error message
+    throw new Error("Failed to analyze the document. Please ensure it's a clear image and try again.");
+  }
+};
+
+/**
+ * Sends the ID document and the selfie file to the backend for face verification.
+ * @param idFile The file for the ID document.
+ * @param selfieFile The file for the captured selfie.
+ * @returns A promise that resolves to the SelfieVerificationResult.
+ */
+export const verifySelfie = async (idFile: File, selfieFile: File): Promise<SelfieVerificationResult> => {
+    const formData = new FormData();
+    formData.append('idFile', idFile);
+    formData.append('selfieFile', selfieFile);
+
+    try {
+        // Use the absolute URL to your backend
+        const response = await fetch(`${API_BASE_URL}/api/verify-selfie`, {
+            method: 'POST',
+            body: formData,
+        });
+        return handleApiResponse(response);
+    } catch (error) {
+        console.error("Error verifying selfie via backend:", error);
+        throw new Error("Failed to perform selfie verification. Please try again.");
+    }
+};
+
+/**
+ * Sends all collected KYC data to the backend for a final risk assessment.
+ * @param idData Data extracted from the ID.
+ * @param addressData Data extracted from the address proof.
+ * @param selfieResult The result of the selfie verification.
+ * @returns A promise that resolves to the final RiskProfile.
+ */
+export const assessRisk = async (
+    idData: DocumentData,
+    addressData: DocumentData,
+    selfieResult: SelfieVerificationResult
+): Promise<RiskProfile> => {
+    try {
+        // Use the absolute URL to your backend
+        const response = await fetch(`${API_BASE_URL}/api/assess-risk`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ idData, addressData, selfieResult }),
+        });
+        return handleApiResponse(response);
+    } catch (error) {
+        console.error("Error assessing risk via backend:", error);
+        throw new Error("Failed to perform the final risk assessment. Please try again later.");
+    }
+};
+
+
+/**
+ * Sends a chat message and its history to the backend for a response.
+ * This is the single function the Chatbot component will use.
+ * @param message The new message from the user.
+ * @param history The existing conversation history.
+ * @returns A promise that resolves to the AI's response object.
+ */
+export const sendChatMessage = async (message: string, history: any[]) => {
+    try {
+        // Use the absolute URL to your backend
+        const response = await fetch(`${API_BASE_URL}/api/chat`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ message, history }),
+        });
+        return handleApiResponse(response); // Backend returns a { response: "..." } object
+    } catch (error) {
+        console.error("Error with chat service:", error);
+        // Return an error object in the same shape as a successful response
+        return { response: "Sorry, I'm unable to connect to the chat service right now." };
+    }
+}
