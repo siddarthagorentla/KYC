@@ -1,6 +1,8 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, {useState, useCallback, useEffect, useRef} from 'react';
+import {motion, AnimatePresence} from 'framer-motion';
 import ArrowUpTrayIcon from './icons/ArrowUpTrayIcon';
 import Spinner from './Spinner';
+import {Upload, X, FileText, CheckCircle} from 'lucide-react';
 
 interface FileUploadProps {
   onFileSelect: (file: File) => void;
@@ -9,11 +11,8 @@ interface FileUploadProps {
   isLoading: boolean;
 }
 
-// --- START: Added for validation ---
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
 const ACCEPTED_FILE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
-// --- END: Added for validation ---
-
 const loadingMessages = [
     "Securely uploading document...",
     "Analyzing image quality...",
@@ -25,8 +24,8 @@ const FileUpload: React.FC<FileUploadProps> = ({ onFileSelect, title, descriptio
   const [preview, setPreview] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
   const [loadingMessageIndex, setLoadingMessageIndex] = useState(0);
-  const [fileError, setFileError] = useState<string | null>(null); // State for validation errors
-  const fileInputRef = React.useRef<HTMLInputElement>(null);
+    const [fileError, setFileError] = useState<string | null>(null);
+    const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (isLoading) {
@@ -37,21 +36,18 @@ const FileUpload: React.FC<FileUploadProps> = ({ onFileSelect, title, descriptio
     }
   }, [isLoading]);
 
-  // This is the primary function for handling new files
   const handleNewFileSelection = (file: File | null) => {
-    setFileError(null); // Reset error on any new selection
+      setFileError(null);
 
-    if (file && !isLoading) {
-      // --- START: Validation Logic ---
+      if (file && !isLoading) {
       if (!ACCEPTED_FILE_TYPES.includes(file.type)) {
         setFileError('Invalid file type. Please upload a PNG, JPG, or WEBP image.');
-        return; // Stop processing if the file type is invalid
+          return;
       }
       if (file.size > MAX_FILE_SIZE) {
         setFileError(`File is too large. The maximum size is ${MAX_FILE_SIZE / 1024 / 1024}MB.`);
-        return; // Stop processing if the file is too large
+          return;
       }
-      // --- END: Validation Logic ---
 
       const reader = new FileReader();
       reader.onloadend = () => {
@@ -59,55 +55,106 @@ const FileUpload: React.FC<FileUploadProps> = ({ onFileSelect, title, descriptio
         setFileName(file.name);
       };
       reader.readAsDataURL(file);
-      onFileSelect(file); // Immediately call the callback with the valid file
+        onFileSelect(file);
     }
   };
 
-  const onDrop = useCallback((event: React.DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    event.stopPropagation();
-    if (event.dataTransfer.files && event.dataTransfer.files[0]) {
-      handleNewFileSelection(event.dataTransfer.files[0]);
-    }
-  }, [isLoading]); // Dependency updated for correctness
+    const handleDragOver = (e: React.DragEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+    };
 
-  const onDragOver = (event: React.DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    event.stopPropagation();
+    const handleDragLeave = (e: React.DragEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
   };
 
-  const onFileInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    if (event.target.files && event.target.files[0]) {
-      handleNewFileSelection(event.target.files[0]);
+    const handleDrop = (e: React.DragEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+
+        const files = e.dataTransfer.files;
+        if (files && files.length > 0) {
+            handleNewFileSelection(files[0]);
     }
   };
 
-  const handleChangeFileClick = () => {
-    // When changing a file, we should clear any previous error
-    setFileError(null);
+    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const files = e.target.files;
+        if (files && files.length > 0) {
+            handleNewFileSelection(files[0]);
+        }
+    };
+
+    const handleRemove = () => {
+        setPreview(null);
     if (fileInputRef.current) {
-      fileInputRef.current.click();
+        fileInputRef.current.value = '';
     }
-  }
+  };
 
-  return (
+    const formatFileSize = (bytes: number): string => {
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    };
+
+    return (
     <div className="w-full max-w-lg mx-auto">
         <h2 className="text-xl font-semibold text-center text-gray-800 dark:text-gray-200">{title}</h2>
         <p className="mt-1 text-sm text-center text-gray-500 dark:text-gray-400">{description}</p>
-        
-        {/* --- START: Added Error Display Block --- */}
+
         {fileError && (
-            <div className="mt-4 p-3 text-sm font-medium text-red-800 bg-red-100 dark:bg-red-900/30 dark:text-red-300 rounded-md text-center">
+            <div
+                className="mt-4 p-3 text-sm font-medium text-red-800 bg-red-100 dark:bg-red-900/30 dark:text-red-300 rounded-md text-center">
                 {fileError}
             </div>
         )}
-        {/* --- END: Added Error Display Block --- */}
 
-        <div
-            className="mt-6 relative flex justify-center rounded-lg border border-dashed border-gray-900/25 dark:border-gray-400/25 px-6 py-10"
-            onDrop={onDrop}
-            onDragOver={onDragOver}
-        >
+        <AnimatePresence mode="wait">
+            {!preview ? (
+                <motion.div
+                    key="upload"
+                    initial={{opacity: 0, y: 10}}
+                    animate={{opacity: 1, y: 0}}
+                    exit={{opacity: 0, y: -10}}
+                    onDragOver={handleDragOver}
+                    onDragLeave={handleDragLeave}
+                    onDrop={handleDrop}
+                    onClick={() => fileInputRef.current?.click()}
+                    className={`relative border-2 border-dashed rounded-2xl p-8 text-center cursor-pointer transition-all duration-300 ${
+                        isLoading
+                            ? 'border-gray-300 bg-white'
+                            : 'border-gray-300 bg-white hover:border-purple-400 hover:bg-gradient-to-br hover:from-purple-50/50 hover:via-pink-50/50 hover:to-indigo-50/50'
+                    }`}
+                >
+                    {/* Gradient Glow on Hover */}
+                    <div
+                        className="absolute inset-0 rounded-2xl bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 opacity-0 blur-xl transition-opacity duration-300 group-hover:opacity-20"/>
+
+                    <div className="relative z-10">
+                        <motion.div
+                            animate={{
+                                y: isLoading ? -10 : 0,
+                                scale: isLoading ? 1.1 : 1,
+                            }}
+                            transition={{duration: 0.3}}
+                            className="flex justify-center mb-4"
+                        >
+                            <div
+                                className="p-4 bg-gradient-to-br from-indigo-100 via-purple-100 to-pink-100 rounded-full">
+                                <ArrowUpTrayIcon className="w-8 h-8 text-purple-600"/>
+                            </div>
+                        </motion.div>
+
+                        <p className="text-base font-semibold text-gray-700 mb-2">
+                            {isLoading ? 'Uploading...' : 'Click to upload or drag and drop'}
+                        </p>
+                        <p className="text-sm text-gray-500">
+                            PNG, JPG, WEBP up to 10MB
+                        </p>
+            </div>
+
             {isLoading && (
                 <div className="absolute inset-0 bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm flex flex-col items-center justify-center z-10 rounded-lg">
                     <Spinner />
@@ -115,34 +162,63 @@ const FileUpload: React.FC<FileUploadProps> = ({ onFileSelect, title, descriptio
                     <p className="text-xs text-gray-500 dark:text-gray-400">This may take a moment.</p>
                 </div>
             )}
-            
-            {preview ? (
-                 <div className="w-full text-center">
-                    <img src={preview} alt="Document preview" className="max-h-60 mx-auto rounded-lg shadow-md" />
-                    <p className="mt-2 text-sm text-gray-600 dark:text-gray-400 truncate">{fileName}</p>
-                </div>
-            ) : (
-                <div className="text-center">
-                    <ArrowUpTrayIcon className="mx-auto h-12 w-12 text-gray-400" />
-                    <div className="mt-4 flex text-sm leading-6 text-gray-600 dark:text-gray-400">
-                    <label
-                        htmlFor="file-upload"
-                        className="relative cursor-pointer rounded-md bg-white dark:bg-slate-800 font-semibold text-indigo-600 focus-within:outline-none focus-within:ring-2 focus-within:ring-indigo-600 focus-within:ring-offset-2 hover:text-indigo-500"
-                    >
-                        <span>Upload a file</span>
-                        <input id="file-upload" name="file-upload" type="file" ref={fileInputRef} className="sr-only" onChange={onFileInputChange} accept={ACCEPTED_FILE_TYPES.join(',')} disabled={isLoading} />
-                    </label>
-                    <p className="pl-1">or drag and drop</p>
+              <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept={ACCEPTED_FILE_TYPES.join(',')}
+                  onChange={handleFileChange}
+                  className="hidden"
+                  disabled={isLoading}
+              />
+          </motion.div>
+        ) : (
+            <motion.div
+                key="preview"
+                initial={{opacity: 0, scale: 0.9}}
+                animate={{opacity: 1, scale: 1}}
+                exit={{opacity: 0, scale: 0.9}}
+                className="backdrop-blur-xl bg-gradient-to-br from-white/90 via-purple-50/50 to-pink-50/50 border border-gray-200/50 rounded-2xl p-4 shadow-lg"
+            >
+                <div className="flex items-center gap-4">
+                    {/* File Preview/Icon */}
+                    <div className="flex-shrink-0">
+                        <motion.img
+                            initial={{scale: 0.8}}
+                            animate={{scale: 1}}
+                            src={preview}
+                            alt="Preview"
+                            className="w-20 h-20 object-cover rounded-xl border-2 border-purple-200 shadow-md"
+                        />
                     </div>
-                    <p className="text-xs leading-5 text-gray-600 dark:text-gray-400">PNG, JPG, WEBP up to 10MB</p>
+
+                    {/* File Info */}
+                    <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-1">
+                            <CheckCircle className="w-5 h-5 text-green-500 flex-shrink-0"/>
+                            <p className="text-sm font-semibold text-gray-800 truncate">
+                                {fileName}
+                            </p>
                 </div>
-            )}
-        </div>
+              </div>
+
+                {/* Remove Button */}
+                <motion.button
+                    whileHover={{scale: 1.1, rotate: 90}}
+                    whileTap={{scale: 0.9}}
+                    onClick={handleRemove}
+                    className="flex-shrink-0 p-2 bg-gradient-to-br from-red-100 to-rose-100 hover:from-red-200 hover:to-rose-200 text-red-600 rounded-full transition-all duration-200"
+                >
+                    <X className="w-5 h-5"/>
+                </motion.button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
         {preview && !isLoading && (
-             <div className="mt-4 flex justify-center">
+            <div className="mt-4 flex justify-center">
                 <button
                     type="button"
-                    onClick={handleChangeFileClick}
+                    onClick={() => handleRemove()}
                     className="rounded-md bg-white dark:bg-slate-600 px-3 py-2 text-sm font-semibold text-gray-900 dark:text-gray-200 shadow-sm ring-1 ring-inset ring-gray-300 dark:ring-slate-500 hover:bg-gray-50 dark:hover:bg-slate-500"
                 >
                     Change File

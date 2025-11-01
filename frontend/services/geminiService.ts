@@ -83,13 +83,21 @@ export const verifySelfie = async (idFile: File, selfieFile: File): Promise<Self
  * @param idData Data extracted from the ID.
  * @param addressData Data extracted from the address proof.
  * @param selfieResult The result of the selfie verification.
- * @returns A promise that resolves to the final RiskProfile.
+ * @param idImage Base64 encoded ID document image.
+ * @param addressImage Base64 encoded address proof image.
+ * @param selfieImage Base64 encoded selfie image.
+ * @param auditLog The complete audit trail.
+ * @returns A promise that resolves to the final RiskProfile with applicationId.
  */
 export const assessRisk = async (
     idData: DocumentData,
     addressData: DocumentData,
-    selfieResult: SelfieVerificationResult
-): Promise<RiskProfile> => {
+    selfieResult: SelfieVerificationResult,
+    idImage?: string,
+    addressImage?: string,
+    selfieImage?: string,
+    auditLog?: string[]
+): Promise<RiskProfile & { applicationId?: string }> => {
     try {
         // Use the absolute URL to your backend
         const response = await fetch(`${API_BASE_URL}/api/assess-risk`, {
@@ -97,7 +105,15 @@ export const assessRisk = async (
             headers: {
                 'Content-Type': 'application/json',
             },
-            body: JSON.stringify({ idData, addressData, selfieResult }),
+            body: JSON.stringify({
+                idData,
+                addressData,
+                selfieResult,
+                idImage,
+                addressImage,
+                selfieImage,
+                auditLog
+            }),
         });
         return handleApiResponse(response);
     } catch (error) {

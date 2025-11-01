@@ -2,6 +2,8 @@
 
 import { Request, Response } from 'express';
 import { GoogleGenerativeAI, Part, GenerationConfig } from '@google/generative-ai';
+import {applications} from '../models/applicationStore.js';
+import crypto from 'crypto';
 
 // --- INITIALIZE GEMINI MODEL ---
 const API_KEY = process.env.GEMINI_API_KEY;
@@ -11,13 +13,13 @@ if (!API_KEY) {
 
 const genAI = new GoogleGenerativeAI(API_KEY);
 
-const flashModel = genAI.getGenerativeModel({ 
+const flashModel = genAI.getGenerativeModel({
     model: "gemini-2.5-flash",
     systemInstruction: "You are an automated KYC verification system. Your task is to perform document analysis, face verification, and risk assessment fairly and without bias based on demographic characteristics. You must respond only in the requested JSON format."
 });
 
-const proModel = genAI.getGenerativeModel({ 
-    model: "gemini-2.5-pro",
+const proModel = genAI.getGenerativeModel({
+    model: "gemini-2.5-flash",
     systemInstruction: "You are a financial compliance risk analyst. Your task is to assess KYC data and provide a risk profile based on the provided criteria. Your assessment must be fair and unbiased. Respond ONLY in the specified JSON format."
 });
 
@@ -150,7 +152,7 @@ export const verifySelfieWithAI = async (req: Request, res: Response) => {
 
 export const assessRiskWithAI = async (req: Request, res: Response) => {
     try {
-        const { idData, addressData, selfieResult } = req.body;
+        const {idData, addressData, selfieResult, idImage, addressImage, selfieImage, auditLog} = req.body;
         if (!idData || !addressData || !selfieResult) {
             return res.status(400).json({ error: 'Missing data for risk assessment.' });
         }
@@ -187,8 +189,35 @@ export const assessRiskWithAI = async (req: Request, res: Response) => {
             generationConfig
         });
 
-        const data = JSON.parse(result.response.text());
-        res.status(200).json(data);
+        const riskProfile = JSON.parse(result.response.text());
+
+        // Determine status based on risk level
+        let status: 'Approved' | 'Pending Review' | 'Rejected';
+        if (riskProfile.riskLevel === 'Low') {
+            status = 'Approved';
+        } else if (riskProfile.riskLevel === 'Medium') {
+            status = 'Pending Review';
+        } else {
+            status = 'Rejected';
+        }
+
+        // Save the application to the store
+        const applicationId = crypto.randomUUID();
+        applications.set(applicationId, {
+            id: applicationId,
+            status,
+            submittedAt: new Date().toISOString(),
+            idData,
+            addressData,
+            selfieResult,
+            riskProfile,
+            idImage: idImage || '',
+            addressImage: addressImage || '',
+            selfieImage: selfieImage || '',
+            auditLog: auditLog || []
+        });
+
+        res.status(200).json({...riskProfile, applicationId});
 
     } catch (error) {
         console.error('Error in assessRiskWithAI:', error);
@@ -208,7 +237,7 @@ export const handleChat = async (req: Request, res: Response) => {
             return res.status(400).json({ error: 'Message is required.' });
         }
 
-        const chatModel = genAI.getGenerativeModel({ 
+        const chatModel = genAI.getGenerativeModel({
             model: "gemini-2.5-flash",
             systemInstruction: `You are a helpful and friendly AI assistant for a KYC (Know Your Customer) verification application. 
             Your role is to answer user questions about the KYC process, what documents are needed, and how to use the application.

@@ -32,7 +32,11 @@ const App: React.FC = () => {
   const [selfieFile, setSelfieFile] = useState<File | null>(null);
   const [addressDocumentFile, setAddressDocumentFile] = useState<File | null>(null);
 
-  const [extractedIdData, setExtractedIdData] = useState<DocumentData | null>(null);
+    const [idImageBase64, setIdImageBase64] = useState<string>('');
+    const [selfieImageBase64, setSelfieImageBase64] = useState<string>('');
+    const [addressImageBase64, setAddressImageBase64] = useState<string>('');
+
+    const [extractedIdData, setExtractedIdData] = useState<DocumentData | null>(null);
   const [selfieVerificationResult, setSelfieVerificationResult] = useState<SelfieVerificationResult | null>(null);
   const [extractedAddressData, setExtractedAddressData] = useState<DocumentData | null>(null);
   
@@ -41,8 +45,7 @@ const App: React.FC = () => {
 
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [isChatbotOpen, setIsChatbotOpen] = useState(false);
-
+    const [showChatbot, setShowChatbot] = useState(false);
 
   const addToLog = useCallback((message: string) => {
     const timestamp = new Date().toISOString().replace('T', ' ').substring(0, 19);
@@ -65,6 +68,9 @@ const App: React.FC = () => {
     setAuditLog([]);
     setIsLoading(false);
     setError(null);
+      setIdImageBase64('');
+      setSelfieImageBase64('');
+      setAddressImageBase64('');
     addToLog('New verification process started.');
   };
   
@@ -73,28 +79,39 @@ const App: React.FC = () => {
     setError(null);
     setIdDocumentFile(file);
     addToLog(`ID document uploaded: ${file.name}`);
-    try {
-      addToLog('AI analysis of ID document started.');
-      const data = await extractAndVerifyDocument(file, 'ID');
-      if (!data.isValid) {
-        const errorMsg = `ID document invalid: ${data.validationNotes}. Please upload a different one.`;
+
+      // Convert to base64
+      const reader = new FileReader();
+      reader.onloadend = async () => {
+          const base64String = reader.result as string;
+          setIdImageBase64(base64String);
+
+          try {
+              addToLog('AI analysis of ID document started.');
+              const data = await extractAndVerifyDocument(file, 'ID');
+              if (!data.isValid) {
+                  const errorMsg = `ID document invalid: ${data.validationNotes}. Please upload a different one.`;
+                  setError(errorMsg);
+                  addToLog(`ID analysis failed: ${data.validationNotes}`);
+                  setIdDocumentFile(null);
+                  setIdImageBase64('');
+                  setIsLoading(false);
+                  return;
+              }
+              addToLog('ID analysis successful.');
+              setExtractedIdData(data);
+              setCurrentStep(KYCStep.SELFIE_UPLOAD);
+          } catch (e) {
+              const errorMsg = e instanceof Error ? e.message : 'An unknown error occurred.';
         setError(errorMsg);
-        addToLog(`ID analysis failed: ${data.validationNotes}`);
+          addToLog(`ID analysis error: ${errorMsg}`);
         setIdDocumentFile(null);
+          setIdImageBase64('');
+      } finally {
         setIsLoading(false);
-        return;
       }
-      addToLog('ID analysis successful.');
-      setExtractedIdData(data);
-      setCurrentStep(KYCStep.SELFIE_UPLOAD);
-    } catch (e) {
-      const errorMsg = e instanceof Error ? e.message : 'An unknown error occurred.';
-      setError(errorMsg);
-      addToLog(`ID analysis error: ${errorMsg}`);
-      setIdDocumentFile(null);
-    } finally {
-      setIsLoading(false);
-    }
+    };
+      reader.readAsDataURL(file);
   }, [addToLog]);
 
   const handleSelfieUpload = useCallback(async (file: File) => {
@@ -109,20 +126,30 @@ const App: React.FC = () => {
     setError(null);
     setSelfieFile(file);
     addToLog(`Selfie captured.`);
-    try {
-      addToLog('AI selfie verification started.');
-      const result = await verifySelfie(idDocumentFile, file);
-      addToLog(`Selfie verification complete. Match: ${result.isMatch}, Confidence: ${result.confidence}.`);
-      setSelfieVerificationResult(result);
-      setCurrentStep(KYCStep.ADDRESS_UPLOAD);
-    } catch(e) {
-        const errorMsg = e instanceof Error ? e.message : 'An unknown error occurred.';
-        setError(errorMsg);
-        addToLog(`Selfie verification error: ${errorMsg}`);
-        setSelfieFile(null);
-    } finally {
-        setIsLoading(false);
-    }
+
+      // Convert to base64
+      const reader = new FileReader();
+      reader.onloadend = async () => {
+          const base64String = reader.result as string;
+          setSelfieImageBase64(base64String);
+
+          try {
+              addToLog('AI selfie verification started.');
+              const result = await verifySelfie(idDocumentFile, file);
+              addToLog(`Selfie verification complete. Match: ${result.isMatch}, Confidence: ${result.confidence}.`);
+              setSelfieVerificationResult(result);
+              setCurrentStep(KYCStep.ADDRESS_UPLOAD);
+          } catch (e) {
+              const errorMsg = e instanceof Error ? e.message : 'An unknown error occurred.';
+              setError(errorMsg);
+              addToLog(`Selfie verification error: ${errorMsg}`);
+              setSelfieFile(null);
+              setSelfieImageBase64('');
+          } finally {
+              setIsLoading(false);
+          }
+      };
+      reader.readAsDataURL(file);
   }, [idDocumentFile, addToLog]);
 
   const handleAddressUpload = useCallback(async (file: File) => {
@@ -130,28 +157,39 @@ const App: React.FC = () => {
     setError(null);
     setAddressDocumentFile(file);
     addToLog(`Address proof uploaded: ${file.name}`);
-    try {
-      addToLog('AI analysis of address proof started.');
-      const data = await extractAndVerifyDocument(file, 'Address Proof');
-      if (!data.isValid) {
-        const errorMsg = `Address proof invalid: ${data.validationNotes}. Please upload a different one.`;
+
+      // Convert to base64
+      const reader = new FileReader();
+      reader.onloadend = async () => {
+          const base64String = reader.result as string;
+          setAddressImageBase64(base64String);
+
+          try {
+              addToLog('AI analysis of address proof started.');
+              const data = await extractAndVerifyDocument(file, 'Address Proof');
+              if (!data.isValid) {
+                  const errorMsg = `Address proof invalid: ${data.validationNotes}. Please upload a different one.`;
+                  setError(errorMsg);
+                  addToLog(`Address analysis failed: ${data.validationNotes}`);
+                  setAddressDocumentFile(null);
+                  setAddressImageBase64('');
+                  setIsLoading(false);
+                  return;
+              }
+              addToLog('Address analysis successful.');
+              setExtractedAddressData(data);
+              setCurrentStep(KYCStep.REVIEW);
+          } catch (e) {
+              const errorMsg = e instanceof Error ? e.message : 'An unknown error occurred.';
         setError(errorMsg);
-        addToLog(`Address analysis failed: ${data.validationNotes}`);
+          addToLog(`Address analysis error: ${errorMsg}`);
         setAddressDocumentFile(null);
+          setAddressImageBase64('');
+      } finally {
         setIsLoading(false);
-        return;
       }
-      addToLog('Address analysis successful.');
-      setExtractedAddressData(data);
-      setCurrentStep(KYCStep.REVIEW);
-    } catch (e) {
-      const errorMsg = e instanceof Error ? e.message : 'An unknown error occurred.';
-      setError(errorMsg);
-      addToLog(`Address analysis error: ${errorMsg}`);
-      setAddressDocumentFile(null);
-    } finally {
-      setIsLoading(false);
-    }
+    };
+      reader.readAsDataURL(file);
   }, [addToLog]);
 
   const handleConfirmAndAssess = useCallback(async () => {
@@ -165,7 +203,15 @@ const App: React.FC = () => {
     setError(null);
     addToLog('Final risk assessment started.');
     try {
-        const profile = await assessRisk(extractedIdData, extractedAddressData, selfieVerificationResult);
+        const profile = await assessRisk(
+            extractedIdData,
+            extractedAddressData,
+            selfieVerificationResult,
+            idImageBase64,
+            addressImageBase64,
+            selfieImageBase64,
+            auditLog
+        );
         let status: KYCResult['status'];
         if (profile.riskLevel === RiskLevel.LOW) {
             status = 'Approved';
@@ -175,6 +221,9 @@ const App: React.FC = () => {
             status = 'Rejected';
         }
         addToLog(`Risk assessment complete. Level: ${profile.riskLevel}. Final Status: ${status}.`);
+        if (profile.applicationId) {
+            addToLog(`Application saved with ID: ${profile.applicationId}`);
+        }
         setKycResult({ status, profile });
         setCurrentStep(KYCStep.RESULT);
     } catch (e) {
@@ -184,130 +233,292 @@ const App: React.FC = () => {
     } finally {
         setIsLoading(false);
     }
-  }, [extractedIdData, extractedAddressData, selfieVerificationResult, addToLog]);
+  }, [extractedIdData, extractedAddressData, selfieVerificationResult, idImageBase64, addressImageBase64, selfieImageBase64, auditLog, addToLog]);
 
-  const renderCurrentStep = () => {
-    const motionProps = {
-        key: currentStep,
-        initial: { opacity: 0, x: 50 },
-        animate: { opacity: 1, x: 0 },
-        exit: { opacity: 0, x: -50 },
-        transition: { duration: 0.3 }
-    };
-
-    switch (currentStep) {
-      case KYCStep.ID_UPLOAD:
-        return (
-          <motion.div {...motionProps}>
-            <FileUpload
-              onFileSelect={handleIdUpload}
-              title="Upload Identity Document"
-              description="Please provide a clear image of your Passport, Driver's License, or National ID."
-              isLoading={isLoading}
-            />
-          </motion.div>
-        );
-      case KYCStep.SELFIE_UPLOAD:
-        return (
-            <motion.div {...motionProps}>
-                <SelfieCaptureStep
-                    onSelfieCapture={handleSelfieUpload}
-                    isLoading={isLoading}
-                />
-            </motion.div>
-        );
-      case KYCStep.ADDRESS_UPLOAD:
-        return (
-          <motion.div {...motionProps}>
-            <FileUpload
-              onFileSelect={handleAddressUpload}
-              title="Upload Address Proof"
-              description="Please provide a clear image of a recent utility bill or bank statement."
-              isLoading={isLoading}
-            />
-          </motion.div>
-        );
-      case KYCStep.REVIEW:
-        return (
-          <motion.div {...motionProps}>
-            <ReviewStep
-              idData={extractedIdData}
-              addressData={extractedAddressData}
-              selfieResult={selfieVerificationResult}
-              onConfirm={handleConfirmAndAssess}
-              onRestart={resetState}
-              isLoading={isLoading}
-            />
-          </motion.div>
-        );
-      case KYCStep.RESULT:
-        return (
-            <motion.div {...motionProps}>
-                <ResultStep result={kycResult} auditLog={auditLog} onRestart={resetState} />
-            </motion.div>
-        );
-      default:
-        return <div>Invalid Step</div>;
-    }
+    const goHome = () => {
+        window.location.href = '/';
   };
 
-  return (
-    <div className="min-h-screen bg-slate-100 dark:bg-slate-900 text-slate-800 dark:text-slate-200 flex flex-col items-center justify-start p-4 sm:p-6 lg:p-8 relative">
-      <div className="absolute top-4 right-4 sm:top-6 sm:right-6 z-10">
-        <ThemeToggle />
-      </div>
-      <div className="w-full max-w-4xl mx-auto">
-        <header className="text-center mb-12 mt-8">
-          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-indigo-600">AI-Powered KYC Verification</h1>
-          <p className="mt-3 text-base text-gray-600 dark:text-gray-400">Effortless, Secure, and Intelligent Onboarding.</p>
-        </header>
-        
-        <div className="mb-16 w-full max-w-3xl mx-auto">
-            <Stepper currentStep={currentStep} steps={steps} />
-        </div>
-        
-        <main className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl p-6 sm:p-10 flex flex-col items-center min-h-[400px]">
-          {error && (
-            <motion.div
-                initial={{ opacity: 0, y: -20 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="mb-6 w-full p-4 rounded-md bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-300 flex items-start space-x-3"
+    return (
+      <div
+          className="min-h-screen bg-gradient-to-br from-indigo-50 via-purple-50 to-pink-50 dark:from-gray-900 dark:via-indigo-950 dark:to-purple-950 transition-all duration-500">
+          {/* Enhanced Header with Glassmorphism */}
+          <motion.header
+              initial={{y: -100}}
+              animate={{y: 0}}
+              className="sticky top-0 z-50 backdrop-blur-xl bg-white/70 dark:bg-gray-900/70 border-b border-gray-200/50 dark:border-gray-700/50 shadow-lg shadow-indigo-100/50 dark:shadow-purple-900/20"
+          >
+              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+                  <div className="flex justify-between items-center">
+                      {/* Logo with animation */}
+                      <motion.div
+                          className="flex items-center space-x-3 cursor-pointer"
+                          onClick={goHome}
+                          whileHover={{scale: 1.05}}
+                          whileTap={{scale: 0.95}}
             >
-              <ExclamationTriangleIcon className="h-5 w-5 flex-shrink-0 mt-0.5" />
-              <div className="flex-1">
-                <p className="text-sm font-semibold">Verification Error</p>
-                <p className="text-sm">{error}</p>
+                <div className="relative">
+                    <div
+                        className="absolute inset-0 bg-gradient-to-r from-indigo-600 to-purple-600 rounded-xl blur-md opacity-50 animate-pulse"></div>
+                    <div
+                        className="relative w-12 h-12 bg-gradient-to-br from-indigo-600 via-purple-600 to-pink-600 rounded-xl flex items-center justify-center shadow-lg">
+                        <svg className="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                                  d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+                        </svg>
+                    </div>
               </div>
+                <div>
+                    <h1 className="text-2xl font-bold bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 bg-clip-text text-transparent">
+                        SecureBank
+                    </h1>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">KYC Verification Portal</p>
+                </div>
             </motion.div>
-          )}
-          <AnimatePresence mode="wait">
-            {renderCurrentStep()}
-          </AnimatePresence>
-        </main>
-      </div>
-      <footer className="text-center mt-12 mb-8 text-sm text-gray-500">
-        <p>&copy; {new Date().getFullYear()} SecureBank Inc. All rights reserved.</p>
-      </footer>
 
-      {/* Chatbot FAB */}
-      <div className="fixed bottom-6 right-6 z-50">
-          <motion.button
-            onClick={() => setIsChatbotOpen(true)}
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.9 }}
-            className="p-4 bg-indigo-600 text-white rounded-full shadow-lg hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
-            aria-label="Open AI assistant"
+              {/* Right side actions */}
+              <div className="flex items-center space-x-4">
+                  {/* AI Assistant Badge */}
+                  <motion.div
+                      className="hidden md:flex items-center space-x-2 px-4 py-2 bg-gradient-to-r from-indigo-500/10 to-purple-500/10 dark:from-indigo-500/20 dark:to-purple-500/20 rounded-full border border-indigo-200 dark:border-indigo-800"
+                      initial={{opacity: 0, x: 20}}
+                      animate={{opacity: 1, x: 0}}
+                      transition={{delay: 0.3}}
+                  >
+                      <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                      <span className="text-sm font-medium text-gray-700 dark:text-gray-300">AI Powered</span>
+                  </motion.div>
+
+                <ThemeToggle/>
+
+                <motion.button
+                    onClick={goHome}
+                    whileHover={{scale: 1.05}}
+                    whileTap={{scale: 0.95}}
+                    className="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
+                >
+                    Exit
+                </motion.button>
+            </div>
+          </div>
+        </div>
+      </motion.header>
+
+        {/* Main Content Area */}
+        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
+            {/* Page Title with animation */}
+            <motion.div
+                className="text-center mb-12"
+                initial={{opacity: 0, y: -20}}
+                animate={{opacity: 1, y: 0}}
+                transition={{delay: 0.2}}
             >
-            <ChatBubbleOvalLeftIcon className="h-6 w-6" />
-          </motion.button>
-      </div>
+                <h2 className="text-4xl md:text-5xl font-bold mb-4">
+            <span className="bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 bg-clip-text text-transparent">
+              Identity Verification
+            </span>
+                </h2>
+                <p className="text-lg text-gray-600 dark:text-gray-400 max-w-2xl mx-auto">
+                    Complete your verification in just a few simple steps. Powered by advanced AI technology.
+                </p>
+            </motion.div>
 
-       {/* Chatbot Window */}
+            {/* Enhanced Stepper */}
+            <motion.div
+                initial={{opacity: 0, scale: 0.95}}
+                animate={{opacity: 1, scale: 1}}
+                transition={{delay: 0.3}}
+                className="mb-12"
+            >
+                <Stepper currentStep={currentStep} steps={steps}/>
+            </motion.div>
+
+            {/* Card Container with Glassmorphism */}
+            <AnimatePresence mode="wait">
+                <motion.div
+                    key={currentStep}
+                    initial={{opacity: 0, y: 20}}
+                    animate={{opacity: 1, y: 0}}
+                    exit={{opacity: 0, y: -20}}
+                    transition={{duration: 0.3}}
+                    className="relative"
+                >
+                    {/* Decorative background elements */}
+                    <div className="absolute inset-0 -z-10">
+                        <div
+                            className="absolute top-0 left-1/4 w-72 h-72 bg-purple-400 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob"></div>
+                        <div
+                            className="absolute top-0 right-1/4 w-72 h-72 bg-indigo-400 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob animation-delay-2000"></div>
+                        <div
+                            className="absolute bottom-0 left-1/3 w-72 h-72 bg-pink-400 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob animation-delay-4000"></div>
+                    </div>
+
+                    {/* Main Card */}
+                    <div
+                        className="backdrop-blur-xl bg-white/80 dark:bg-gray-900/80 rounded-3xl shadow-2xl border border-gray-200/50 dark:border-gray-700/50 overflow-hidden">
+                        {/* Card Header */}
+                        <div className="bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 p-6">
+                            <div className="flex items-center justify-between">
+                                <div className="flex items-center space-x-3">
+                                    <div
+                                        className="w-10 h-10 bg-white/20 backdrop-blur-sm rounded-lg flex items-center justify-center">
+                                        <span className="text-2xl font-bold text-white">{currentStep}</span>
+                                    </div>
+                                    <div>
+                                        <h3 className="text-xl font-bold text-white">
+                                            {currentStep === 1 && 'Upload ID Document'}
+                                            {currentStep === 2 && 'Selfie Verification'}
+                                            {currentStep === 3 && 'Address Proof'}
+                                            {currentStep === 4 && 'Review & Confirm'}
+                                            {currentStep === 5 && 'Verification Result'}
+                                        </h3>
+                                        <p className="text-sm text-white/80">
+                                            {currentStep === 1 && 'Passport, Driver\'s License, or National ID'}
+                                            {currentStep === 2 && 'Live photo for identity verification'}
+                                            {currentStep === 3 && 'Utility bill or bank statement'}
+                                            {currentStep === 4 && 'Verify your information before submitting'}
+                                            {currentStep === 5 && 'Your verification is complete'}
+                                        </p>
+                                    </div>
+                                </div>
+                                <div className="hidden md:block">
+                                    <div className="text-right">
+                                        <p className="text-xs text-white/60 uppercase tracking-wide">Progress</p>
+                                        <p className="text-2xl font-bold text-white">{Math.round((currentStep / 5) * 100)}%</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Card Body */}
+                        <div className="p-8 lg:p-12">
+                            {currentStep === 1 && <FileUpload title="Upload Identity Document"
+                                                              description="Please provide a clear image of your Passport, Driver's License, or National ID."
+                                                              onFileSelect={handleIdUpload} isLoading={isLoading}/>}
+                            {currentStep === 2 &&
+                                <SelfieCaptureStep onSelfieCapture={handleSelfieUpload} isLoading={isLoading}/>}
+                            {currentStep === 3 &&
+                                <FileUpload title="Upload Address Proof"
+                                            description="Please provide a clear image of a recent utility bill or bank statement."
+                                            onFileSelect={handleAddressUpload} isLoading={isLoading}/>}
+                            {currentStep === 4 &&
+                                <ReviewStep idData={extractedIdData} addressData={extractedAddressData}
+                                            selfieResult={selfieVerificationResult} onConfirm={handleConfirmAndAssess}
+                                            onRestart={resetState} isLoading={isLoading}/>}
+                            {currentStep === 5 &&
+                                <ResultStep result={kycResult} auditLog={auditLog} onRestart={resetState}/>}
+                        </div>
+                    </div>
+                </motion.div>
+            </AnimatePresence>
+
+            {/* Help & Security Section */}
+            <motion.div
+                className="mt-12 grid md:grid-cols-3 gap-6"
+                initial={{opacity: 0, y: 20}}
+                animate={{opacity: 1, y: 0}}
+                transition={{delay: 0.5}}
+            >
+                <div
+                    className="backdrop-blur-xl bg-white/60 dark:bg-gray-900/60 rounded-2xl p-6 border border-gray-200/50 dark:border-gray-700/50">
+                    <div
+                        className="w-12 h-12 bg-gradient-to-br from-green-500 to-emerald-600 rounded-xl flex items-center justify-center mb-4">
+                        <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                                  d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+                        </svg>
+                    </div>
+                    <h4 className="font-bold text-gray-900 dark:text-white mb-2">Bank-Grade Security</h4>
+                    <p className="text-sm text-gray-600 dark:text-gray-400">Your data is encrypted end-to-end and stored
+                        securely</p>
+                </div>
+
+                <div
+                    className="backdrop-blur-xl bg-white/60 dark:bg-gray-900/60 rounded-2xl p-6 border border-gray-200/50 dark:border-gray-700/50">
+                    <div
+                        className="w-12 h-12 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center mb-4">
+                        <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                                  d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                        </svg>
+                    </div>
+                    <h4 className="font-bold text-gray-900 dark:text-white mb-2">Instant Verification</h4>
+                    <p className="text-sm text-gray-600 dark:text-gray-400">AI-powered processing in under 5 minutes</p>
+                </div>
+
+                <div
+                    className="backdrop-blur-xl bg-white/60 dark:bg-gray-900/60 rounded-2xl p-6 border border-gray-200/50 dark:border-gray-700/50">
+                    <div
+                        className="w-12 h-12 bg-gradient-to-br from-purple-500 to-pink-600 rounded-xl flex items-center justify-center mb-4">
+                        <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                                  d="M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192l-3.536 3.536M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-5 0a4 4 0 11-8 0 4 4 0 018 0z"/>
+                        </svg>
+                    </div>
+                    <h4 className="font-bold text-gray-900 dark:text-white mb-2">24/7 Support</h4>
+                    <p className="text-sm text-gray-600 dark:text-gray-400">AI assistant available anytime to help</p>
+                </div>
+            </motion.div>
+        </main>
+
+        {/* Enhanced Chatbot Button */}
+        <motion.button
+            onClick={() => setShowChatbot(!showChatbot)}
+            className="fixed bottom-8 right-8 w-16 h-16 bg-gradient-to-br from-indigo-600 via-purple-600 to-pink-600 rounded-full shadow-2xl flex items-center justify-center z-50 group"
+            whileHover={{scale: 1.1}}
+            whileTap={{scale: 0.9}}
+            initial={{scale: 0}}
+            animate={{scale: 1}}
+            transition={{delay: 0.5, type: "spring"}}
+        >
+            <div
+                className="absolute inset-0 bg-gradient-to-br from-indigo-600 via-purple-600 to-pink-600 rounded-full blur-xl opacity-50 group-hover:opacity-75 transition-opacity"></div>
+            <svg className="w-7 h-7 text-white relative z-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                      d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/>
+            </svg>
+            {!showChatbot && (
+                <motion.div
+                    className="absolute -top-2 -right-2 w-5 h-5 bg-red-500 rounded-full border-2 border-white dark:border-gray-900"
+                    animate={{scale: [1, 1.2, 1]}}
+                    transition={{repeat: Infinity, duration: 2}}
+                />
+            )}
+        </motion.button>
+
+        {/* Enhanced Chatbot */}
       <AnimatePresence>
-        {isChatbotOpen && (
-            <Chatbot onClose={() => setIsChatbotOpen(false)} />
+          {showChatbot && (
+              <motion.div
+                  initial={{opacity: 0, scale: 0.8, y: 50}}
+                  animate={{opacity: 1, scale: 1, y: 0}}
+                  exit={{opacity: 0, scale: 0.8, y: 50}}
+                  transition={{type: "spring", damping: 25}}
+                  className="fixed bottom-28 right-8 z-40"
+              >
+                  <Chatbot onClose={() => setShowChatbot(false)}/>
+              </motion.div>
         )}
       </AnimatePresence>
+
+        {/* Custom CSS for animations */}
+        <style>{`
+        @keyframes blob {
+          0%, 100% { transform: translate(0, 0) scale(1); }
+          25% { transform: translate(20px, -20px) scale(1.1); }
+          50% { transform: translate(-20px, 20px) scale(0.9); }
+          75% { transform: translate(20px, 20px) scale(1.05); }
+        }
+        .animate-blob {
+          animation: blob 7s infinite;
+        }
+        .animation-delay-2000 {
+          animation-delay: 2s;
+        }
+        .animation-delay-4000 {
+          animation-delay: 4s;
+        }
+      `}</style>
     </div>
   );
 };

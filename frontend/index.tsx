@@ -2,7 +2,7 @@
 
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import App from './App';
+import Router from './Router';
 import { KYCProvider } from './context/KYCContext'; // Import the provider
 
 const rootElement = document.getElementById('root');
@@ -13,8 +13,8 @@ if (!rootElement) {
 const root = ReactDOM.createRoot(rootElement);
 root.render(
   <React.StrictMode>
-    <KYCProvider> {/* Wrap the App component here */}
-      <App />
+      <KYCProvider> {/* Wrap the Router component here */}
+          <Router/>
     </KYCProvider>
   </React.StrictMode>
 );
