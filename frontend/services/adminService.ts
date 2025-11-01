@@ -1,32 +1,67 @@
 // services/adminService.ts
 
-const API_BASE_URL = 'http://localhost:8000';
+const API_BASE_URL = 'http://localhost:8000/api';
 
-async function handleApiResponse(response: Response) {
-    if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        const errorMessage = errorData.error || `Server responded with status: ${response.status}`;
-        throw new Error(errorMessage);
+// Token management
+const TOKEN_KEY = 'kyc_admin_token';
+
+export const getToken = (): string | null => {
+    return localStorage.getItem(TOKEN_KEY);
+};
+
+export const setToken = (token: string): void => {
+    localStorage.setItem(TOKEN_KEY, token);
+};
+
+export const clearToken = (): void => {
+    localStorage.removeItem(TOKEN_KEY);
+};
+
+// Axios instance with interceptor for auth
+import axios from 'axios';
+
+const apiClient = axios.create({
+    baseURL: API_BASE_URL,
+    timeout: 10000,
+});
+
+// Add token to all requests
+apiClient.interceptors.request.use((config) => {
+    const token = getToken();
+    if (token) {
+        config.headers.Authorization = `Bearer ${token}`;
     }
-    return response.json();
-}
+    return config;
+});
+
+// Handle 401 errors
+apiClient.interceptors.response.use(
+    (response) => response,
+    (error) => {
+        if (error.response?.status === 401) {
+            clearToken();
+            window.location.href = '/#/admin/login';
+        }
+        return Promise.reject(error);
+    }
+);
 
 export interface AdminApplication {
     id: string;
-    status: 'Approved' | 'Pending Review' | 'Rejected';
+    status: 'approved' | 'pending_review' | 'rejected';
     submittedAt: string;
     idData: any;
     addressData: any;
     selfieResult: any;
     riskProfile: any;
-    idImage: string;
-    addressImage: string;
-    selfieImage: string;
-    auditLog: string[];
+    idImage?: string;
+    addressImage?: string;
+    selfieImage?: string;
+    auditLog?: string[];
     manualReview?: {
         reviewedAt: string;
         reviewedBy: string;
-        decision: 'Approved' | 'Rejected';
+        decision: 'approved' | 'rejected';
         notes: string;
     };
 }
@@ -34,54 +69,44 @@ export interface AdminApplication {
 /**
  * Admin login
  */
-export const adminLogin = async (username: string, password: string) => {
+export const login = async (username: string, password: string) => {
     try {
-        const response = await fetch(`${API_BASE_URL}/api/admin/login`, {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({username, password}),
+        const response = await axios.post(`${API_BASE_URL}/admin/login`, {
+            username,
+            password,
         });
-        return handleApiResponse(response);
-    } catch (error) {
-        console.error("Admin login error:", error);
-        throw error;
+
+        if (response.data.success && response.data.token) {
+            setToken(response.data.token);
+        }
+
+        return response.data;
+    } catch (error: any) {
+        throw new Error(error.response?.data?.error || 'Login failed');
     }
 };
+
+// Alias for login
+export const adminLogin = login;
 
 /**
  * Get all applications with optional status filter
  */
-export const getApplications = async (status?: string) => {
-    try {
-        const url = status
-            ? `${API_BASE_URL}/api/admin/applications?status=${encodeURIComponent(status)}`
-            : `${API_BASE_URL}/api/admin/applications`;
+export const fetchApplications = async (status?: string): Promise<AdminApplication[]> => {
+    const url = status && status !== 'all'
+        ? `/admin/applications?status=${status}`
+        : '/admin/applications';
 
-        const response = await fetch(url, {
-            method: 'GET',
-            headers: {'Content-Type': 'application/json'},
-        });
-        return handleApiResponse(response) as Promise<AdminApplication[]>;
-    } catch (error) {
-        console.error("Error fetching applications:", error);
-        throw error;
-    }
+    const response = await apiClient.get(url);
+    return response.data;
 };
 
 /**
  * Get a single application by ID
  */
-export const getApplicationById = async (id: string) => {
-    try {
-        const response = await fetch(`${API_BASE_URL}/api/admin/applications/${id}`, {
-            method: 'GET',
-            headers: {'Content-Type': 'application/json'},
-        });
-        return handleApiResponse(response) as Promise<AdminApplication>;
-    } catch (error) {
-        console.error("Error fetching application:", error);
-        throw error;
-    }
+export const getApplicationById = async (id: string): Promise<AdminApplication> => {
+    const response = await apiClient.get(`/admin/applications/${id}`);
+    return response.data;
 };
 
 /**
@@ -89,18 +114,22 @@ export const getApplicationById = async (id: string) => {
  */
 export const adjudicateApplication = async (
     id: string,
-    decision: 'Approved' | 'Rejected',
+    decision: 'approved' | 'rejected',
     notes: string
 ) => {
-    try {
-        const response = await fetch(`${API_BASE_URL}/api/admin/applications/${id}/adjudicate`, {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({decision, notes}),
-        });
-        return handleApiResponse(response);
-    } catch (error) {
-        console.error("Error adjudicating application:", error);
-        throw error;
-    }
+    const response = await apiClient.post(`/admin/applications/${id}/decision`, {
+        decision,
+        notes,
+    });
+    return response.data;
+};
+
+export const createAdminUser = async (userData: {
+    username: string;
+    password: string;
+    email: string;
+    role?: string;
+}) => {
+    const response = await apiClient.post('/admin/users', userData);
+    return response.data;
 };

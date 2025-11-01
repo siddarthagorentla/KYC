@@ -37,7 +37,7 @@ const ApplicationDetailModal: React.FC<ApplicationDetailModalProps> = ({
     const [selectedImage, setSelectedImage] = useState<string | null>(null);
     const [isAdjudicating, setIsAdjudicating] = useState(false);
     const [adjudicationNotes, setAdjudicationNotes] = useState('');
-    const [selectedDecision, setSelectedDecision] = useState<'Approved' | 'Rejected' | null>(null);
+    const [selectedDecision, setSelectedDecision] = useState<'approved' | 'rejected' | null>(null);
 
     useEffect(() => {
         fetchApplication();
@@ -94,6 +94,15 @@ const ApplicationDetailModal: React.FC<ApplicationDetailModalProps> = ({
         }
     };
 
+    const getStatusDisplay = (status: string): string => {
+        const statusMap: Record<string, string> = {
+            'approved': 'Approved',
+            'pending_review': 'Pending Review',
+            'rejected': 'Rejected'
+        };
+        return statusMap[status] || status;
+    };
+
     if (isLoading) {
         return (
             <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
@@ -119,7 +128,7 @@ const ApplicationDetailModal: React.FC<ApplicationDetailModalProps> = ({
         );
     }
 
-    const isPendingReview = application.status === 'Pending Review';
+    const isPendingReview = application.status === 'pending_review';
 
     return (
         <AnimatePresence>
@@ -208,7 +217,8 @@ const ApplicationDetailModal: React.FC<ApplicationDetailModalProps> = ({
                                                   className="md:col-span-2"/>
                                         <InfoCard icon={Calendar} label="Submitted At"
                                                   value={new Date(application.submittedAt).toLocaleString()}/>
-                                        <InfoCard icon={CheckCircle} label="Status" value={application.status}/>
+                                        <InfoCard icon={CheckCircle} label="Status"
+                                                  value={getStatusDisplay(application.status)}/>
                                     </div>
                                 </motion.div>
                             )}
@@ -342,9 +352,9 @@ const ApplicationDetailModal: React.FC<ApplicationDetailModalProps> = ({
                                     <motion.button
                                         whileHover={{scale: 1.02}}
                                         whileTap={{scale: 0.98}}
-                                        onClick={() => setSelectedDecision('Approved')}
+                                        onClick={() => setSelectedDecision('approved')}
                                         className={`flex-1 flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-bold transition-all duration-300 ${
-                                            selectedDecision === 'Approved'
+                                            selectedDecision === 'approved'
                                                 ? 'bg-gradient-to-r from-green-500 to-emerald-600 text-white shadow-lg shadow-green-500/30'
                                                 : 'border-2 border-gray-300 text-gray-700 hover:border-green-500'
                                         }`}
@@ -355,9 +365,9 @@ const ApplicationDetailModal: React.FC<ApplicationDetailModalProps> = ({
                                     <motion.button
                                         whileHover={{scale: 1.02}}
                                         whileTap={{scale: 0.98}}
-                                        onClick={() => setSelectedDecision('Rejected')}
+                                        onClick={() => setSelectedDecision('rejected')}
                                         className={`flex-1 flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-bold transition-all duration-300 ${
-                                            selectedDecision === 'Rejected'
+                                            selectedDecision === 'rejected'
                                                 ? 'bg-gradient-to-r from-red-500 to-rose-600 text-white shadow-lg shadow-red-500/30'
                                                 : 'border-2 border-gray-300 text-gray-700 hover:border-red-500'
                                         }`}

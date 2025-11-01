@@ -2,7 +2,7 @@
 
 export interface Application {
     id: string;
-    status: 'Approved' | 'Pending Review' | 'Rejected';
+    status: 'approved' | 'pending_review' | 'rejected';
     submittedAt: string;
 
     // Extracted data
@@ -44,7 +44,7 @@ export interface Application {
     manualReview?: {
         reviewedAt: string;
         reviewedBy: string;
-        decision: 'Approved' | 'Rejected';
+        decision: 'approved' | 'rejected';
         notes: string;
     };
 }
@@ -52,3 +52,20 @@ export interface Application {
 // In-memory store for demo purposes
 // In production, use a proper database
 export const applications = new Map<string, Application>();
+
+export const makeDecision = (
+    applicationId: string,
+    decision: 'approved' | 'rejected',
+    notes?: string
+): boolean => {
+    const app = applications.get(applicationId);
+    if (!app) {
+        return false;
+    }
+
+    app.status = decision;
+    const timestamp = new Date().toISOString().replace('T', ' ').substring(0, 19);
+    app.auditLog.push(`[${timestamp}] Decision: ${decision} - ${notes || 'No notes provided'}`);
+    applications.set(applicationId, app);
+    return true;
+};

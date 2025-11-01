@@ -33,6 +33,6 @@ export interface RiskProfile {
 }
 
 export interface KYCResult {
-    status: 'Approved' | 'Pending Review' | 'Rejected';
+    status: 'approved' | 'pending_review' | 'rejected';
     profile: RiskProfile;
 }

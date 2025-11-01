@@ -1,24 +1,250 @@
-# Dependencies
-frontend/node_modules/
-backend/node_modules/
+# ================================
+# KYC PROJECT - GITIGNORE
+# ================================
 
-# Build output
-frontend/dist/
-frontend/.vite/
-backend/dist/
-
-# Environment variables (SECRET KEYS!)
-frontend/.env
-backend/.env
+# ================================
+# SECURITY - NEVER COMMIT THESE!
+# ================================
 .env
-.env.*
+.env.local
+.env.production
+.env.development
+*.env
+backend/.env
+frontend/.env
+frontend/.env.local
 
-# IDE and OS files
-.vscode/
-.idea/
-.DS_Store
+# API Keys and Secrets
+**/GEMINI_API_KEY*
+**/JWT_SECRET*
+**/*secret*
+**/*password*
+**/*credentials*
 
-# Log files
+# ================================
+# NODE MODULES
+# ================================
+node_modules/
+**/node_modules/
+backend/node_modules/
+frontend/node_modules/
+
+# ================================
+# BUILD OUTPUT
+# ================================
+dist/
+build/
+**/dist/
+**/build/
+backend/dist/
+frontend/dist/
+*.js.map
+
+# ================================
+# TYPESCRIPT
+# ================================
+*.tsbuildinfo
+*.log
+
+# ================================
+# LOGS
+# ================================
+logs/
+*.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+lerna-debug.log*
+pnpm-debug.log*
+
+# ================================
+# OPERATING SYSTEM
+# ================================
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+*.stackdump
+Desktop.ini
+$RECYCLE.BIN/
+
+# Linux
+*~
+.fuse_hidden*
+.directory
+.Trash-*
+.nfs*
+
+# ================================
+# IDE / EDITORS
+# ================================
+# VSCode
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json.example
+*.code-workspace
+
+# JetBrains IDEs
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
+
+# Sublime Text
+*.sublime-workspace
+*.sublime-project
+
+# Vim
+*.swp
+*.swo
+*~
+
+# Emacs
+*~
+\#*\#
+.\#*
+
+# ================================
+# TESTING
+# ================================
+coverage/
+*.coverage
+.nyc_output/
+.cache/
+
+# ================================
+# DATABASE
+# ================================
+# PostgreSQL
+*.sql.backup
+*.dump
+*.pgdata
+
+# SQLite (if used for testing)
+*.sqlite
+*.sqlite3
+*.db
+
+# ================================
+# UPLOADS / USER FILES
+# ================================
+backend/uploads/*
+!backend/uploads/.gitkeep
+uploads/
+*.pdf
+*.jpg
+*.jpeg
+*.png
+*.gif
+# But allow example/demo files
+!**/demo/**
+!**/examples/**
+
+# ================================
+# TEMPORARY FILES
+# ================================
+tmp/
+temp/
+*.tmp
+*.temp
+.cache/
+
+# ================================
+# PACKAGE MANAGERS
+# ================================
+# npm
+package-lock.json.backup
+.npm
+
+# Yarn
+.yarn/cache
+.yarn/unplugged
+.yarn/build-state.yml
+.yarn/install-state.gz
+.pnp.*
+yarn.lock.backup
+
+# pnpm
+.pnpm-store/
+
+# ================================
+# DOCUMENTATION (temporary)
+# ================================
+# Keep these but ignore generated docs
+docs/generated/
+*.draft.md
+
+# ================================
+# MISC
+# ================================
+*.bak
+*.backup
+*.old
+*.orig
+*.rej
+*.swp
+*.swo
+
+# React/Vite specific
+.vite/
+*.local
+
+# TypeScript cache
+tsconfig.tsbuildinfo
+
+# ESLint cache
+.eslintcache
+
+# Dependency directories
+jspm_packages/
+
+# Optional npm cache directory
+.npm
+
+# Optional eslint cache
+.eslintcache
+
+# Microbundle cache
+.rpt2_cache/
+.rts2_cache_cjs/
+.rts2_cache_es/
+.rts2_cache_umd/
+
+# Optional REPL history
+.node_repl_history
+
+# Output of 'npm pack'
+*.tgz
+
+# dotenv environment variable files
+.env.development.local
+.env.test.local
+.env.production.local
+.env.local
+
+# Stores VSCode versions used for testing VSCode extensions
+.vscode-test
+
+# Terraform (if used for deployment)
+*.tfstate
+*.tfstate.backup
+.terraform/
+
+# Docker (if used)
+docker-compose.override.yml
+
+# ================================
+# KEEP THESE FILES
+# ================================
+!.gitkeep
+!.gitignore
+!README.md
+!LICENSE

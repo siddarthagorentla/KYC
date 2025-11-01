@@ -10,10 +10,20 @@ interface ApplicationCardProps {
     onClick: () => void;
 }
 
+// Helper function to display status with proper formatting
+const getStatusDisplay = (status: string): string => {
+    const statusMap: Record<string, string> = {
+        'approved': 'Approved',
+        'pending_review': 'Pending Review',
+        'rejected': 'Rejected'
+    };
+    return statusMap[status.toLowerCase()] || status;
+};
+
 const ApplicationCard: React.FC<ApplicationCardProps> = ({application, onClick}) => {
     const getStatusConfig = (status: string) => {
-        switch (status) {
-            case 'Approved':
+        switch (status.toLowerCase()) {
+            case 'approved':
                 return {
                     icon: CheckCircle,
                     gradient: 'from-green-500 to-emerald-600',
@@ -22,7 +32,7 @@ const ApplicationCard: React.FC<ApplicationCardProps> = ({application, onClick})
                     badgeBg: 'bg-gradient-to-r from-green-500 to-emerald-600',
                     glow: 'shadow-green-500/30',
                 };
-            case 'Rejected':
+            case 'rejected':
                 return {
                     icon: XCircle,
                     gradient: 'from-red-500 to-rose-600',
@@ -123,7 +133,7 @@ const ApplicationCard: React.FC<ApplicationCardProps> = ({application, onClick})
                     >
                         <StatusIcon className="w-4 h-4 text-white"/>
                         <span className="text-xs font-bold text-white uppercase tracking-wide">
-                            {application.status}
+                            {getStatusDisplay(application.status)}
                         </span>
                     </motion.div>
                 </div>

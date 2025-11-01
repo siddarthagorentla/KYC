@@ -212,13 +212,13 @@ const App: React.FC = () => {
             selfieImageBase64,
             auditLog
         );
-        let status: KYCResult['status'];
-        if (profile.riskLevel === RiskLevel.LOW) {
-            status = 'Approved';
-        } else if (profile.riskLevel === RiskLevel.MEDIUM) {
-            status = 'Pending Review';
+        let status: 'approved' | 'pending_review' | 'rejected';
+        if (profile.riskLevel === 'low' || profile.riskLevel === 'Low') {
+            status = 'approved';
+        } else if (profile.riskLevel === 'medium' || profile.riskLevel === 'Medium') {
+            status = 'pending_review';
         } else {
-            status = 'Rejected';
+            status = 'rejected';
         }
         addToLog(`Risk assessment complete. Level: ${profile.riskLevel}. Final Status: ${status}.`);
         if (profile.applicationId) {
@@ -246,7 +246,7 @@ const App: React.FC = () => {
           <motion.header
               initial={{y: -100}}
               animate={{y: 0}}
-              className="sticky top-0 z-50 backdrop-blur-xl bg-white/70 dark:bg-gray-900/70 border-b border-gray-200/50 dark:border-gray-700/50 shadow-lg shadow-indigo-100/50 dark:shadow-purple-900/20"
+              className="sticky top-0 z-50 backdrop-blur-xl bg-white/80 dark:bg-gray-900/80 border-b border-gray-200/50 dark:border-gray-700/50 shadow-lg shadow-indigo-100/50 dark:shadow-purple-900/20"
           >
               <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
                   <div className="flex justify-between items-center">
@@ -291,13 +291,18 @@ const App: React.FC = () => {
 
                 <ThemeToggle/>
 
+                  {/* Back to Home Button */}
                 <motion.button
                     onClick={goHome}
                     whileHover={{scale: 1.05}}
                     whileTap={{scale: 0.95}}
-                    className="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
+                    className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-gray-100 to-gray-200 dark:from-gray-800 dark:to-gray-700 hover:from-gray-200 hover:to-gray-300 dark:hover:from-gray-700 dark:hover:to-gray-600 text-gray-700 dark:text-gray-300 rounded-xl font-semibold shadow-md transition-all duration-300"
                 >
-                    Exit
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                              d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
+                    </svg>
+                    <span className="hidden sm:inline">Back to Home</span>
                 </motion.button>
             </div>
           </div>

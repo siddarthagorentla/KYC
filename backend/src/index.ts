@@ -1,52 +1,66 @@
-// backend/src/index.ts
-
 import express from 'express';
 import cors from 'cors';
-import dotenv from 'dotenv';
 import multer from 'multer';
-// 1. Import the new handleChat function
+import dotenv from 'dotenv';
 import { extractDocument, verifySelfieWithAI, assessRiskWithAI, handleChat } from './controllers/geminiController.js';
-// 2. Import new admin controllers
-import {adminLogin, getApplications, getApplicationById, adjudicateApplication} from './controllers/adminController.js';
+import {
+    login,
+    getApplications,
+    getApplicationById,
+    updateApplicationStatus,
+    createAdminUser
+} from './controllers/adminController.js';
+import {authMiddleware} from './middleware/auth.js';
+import {testConnection} from './config/database.js';
 
-// Load environment variables
 dotenv.config();
 
 const app = express();
-const port = process.env.PORT || 8000;
+const PORT = process.env.PORT || 8000;
 
-// Middleware Setup
-app.use(cors({ origin: 'http://localhost:3000' }));
-app.use(express.json({limit: '50mb'})); // Increased limit for base64 images
-app.use(express.urlencoded({limit: '50mb', extended: true}));
+// Middleware
+app.use(cors());
+app.use(express.json());
+app.use(express.urlencoded({extended: true}));
 
-const upload = multer({ storage: multer.memoryStorage() });
+// Configure multer for file uploads
+const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: {fileSize: 10 * 1024 * 1024} // 10MB limit
+});
 
-// --- API ROUTES ---
+// Health check
+app.get('/', (req, res) => {
+    res.send('KYC Backend Server Running');
+});
 
-app.post('/api/extract-document', upload.single('file'), extractDocument);
-
-app.post(
-  '/api/verify-selfie',
-  upload.fields([
+// Public routes - Gemini AI endpoints
+app.post('/api/gemini/extract-document', upload.single('file'), extractDocument);
+app.post('/api/gemini/verify-selfie', upload.fields([
     { name: 'idFile', maxCount: 1 },
-    { name: 'selfieFile', maxCount: 1 },
-  ]),
-  verifySelfieWithAI
-);
+    {name: 'selfieFile', maxCount: 1}
+]), verifySelfieWithAI);
+app.post('/api/gemini/assess-risk', assessRiskWithAI);
+app.post('/api/gemini/chat', handleChat);
 
-app.post('/api/assess-risk', assessRiskWithAI);
+// Public route - Admin login
+app.post('/api/admin/login', login);
 
-// 2. Add the new route for the chatbot
-app.post('/api/chat', handleChat);
+// Protected routes - Admin endpoints (require authentication)
+app.get('/api/admin/applications', authMiddleware, getApplications);
+app.get('/api/admin/applications/:id', authMiddleware, getApplicationById);
+app.post('/api/admin/applications/:id/decision', authMiddleware, updateApplicationStatus);
+app.post('/api/admin/users', authMiddleware, createAdminUser);
 
-// --- ADMIN ROUTES ---
-app.post('/api/admin/login', adminLogin);
-app.get('/api/admin/applications', getApplications);
-app.get('/api/admin/applications/:id', getApplicationById);
-app.post('/api/admin/applications/:id/adjudicate', adjudicateApplication);
+// Start server and test database connection
+app.listen(PORT, async () => {
+    console.log(`🚀 Backend server is running at http://localhost:${PORT}`);
 
-// Start the server
-app.listen(port, () => {
-  console.log(`🚀 Backend server is running at http://localhost:${port}`);
+    // Test database connection
+    const dbConnected = await testConnection();
+    if (dbConnected) {
+        console.log('✅ PostgreSQL database connected - data will be persisted');
+    } else {
+        console.warn('⚠️  PostgreSQL not connected - using in-memory storage only');
+    }
 });

@@ -14,6 +14,16 @@ interface ResultStepProps {
   onRestart: () => void;
 }
 
+// Helper function to display status with proper formatting
+const getStatusDisplay = (status: string): string => {
+    const statusMap: Record<string, string> = {
+        'approved': 'Approved',
+        'pending_review': 'Pending Review',
+        'rejected': 'Rejected'
+    };
+    return statusMap[status] || status;
+};
+
 const ResultStep: React.FC<ResultStepProps> = ({ result, auditLog, onRestart }) => {
   if (!result) {
     return (
@@ -31,23 +41,24 @@ const ResultStep: React.FC<ResultStepProps> = ({ result, auditLog, onRestart }) 
   }
 
   const { status, profile } = result;
+    const lowerCaseStatus = status.toLowerCase().replace(' ', '_');
   
   const resultConfig = {
-    Approved: {
+      approved: {
       icon: <CheckCircleIcon className="h-16 w-16 text-green-500" />,
       textColor: 'text-green-800 dark:text-green-300',
       bgColor: 'bg-green-100 dark:bg-green-900/30',
       title: 'KYC Verification Approved',
       message: 'Your identity has been successfully verified. Welcome aboard!',
     },
-    'Pending Review': {
+      pending_review: {
       icon: <InformationCircleIcon className="h-16 w-16 text-yellow-500" />,
       textColor: 'text-yellow-800 dark:text-yellow-300',
       bgColor: 'bg-yellow-100 dark:bg-yellow-900/30',
       title: 'Application Pending Review',
       message: 'Your application requires a quick manual review from our team. We will notify you of the outcome shortly.',
     },
-    Rejected: {
+      rejected: {
       icon: <ExclamationTriangleIcon className="h-16 w-16 text-red-500" />,
       textColor: 'text-red-800 dark:text-red-300',
       bgColor: 'bg-red-100 dark:bg-red-900/30',
@@ -56,7 +67,7 @@ const ResultStep: React.FC<ResultStepProps> = ({ result, auditLog, onRestart }) 
     },
   };
 
-  const config = resultConfig[status];
+    const config = resultConfig[lowerCaseStatus];
 
   return (
     <div className="w-full max-w-lg mx-auto text-center">

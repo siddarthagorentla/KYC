@@ -3,7 +3,11 @@
 import { Request, Response } from 'express';
 import { GoogleGenerativeAI, Part, GenerationConfig } from '@google/generative-ai';
 import {applications} from '../models/applicationStore.js';
+import {ApplicationRepository} from '../repositories/applicationRepository.js';
 import crypto from 'crypto';
+
+// Initialize repository
+const appRepo = new ApplicationRepository();
 
 // --- INITIALIZE GEMINI MODEL ---
 const API_KEY = process.env.GEMINI_API_KEY;
@@ -49,6 +53,7 @@ export const extractDocument = async (req: Request, res: Response) => {
         if (documentType === 'ID') {
             promptText = `
                 Extract the following details from this ID card image: Full Name, Date of Birth (in YYYY-MM-DD format), and Document ID Number.
+                IMPORTANT: The Date of Birth MUST be in YYYY-MM-DD format (e.g., 2003-05-15). If you can only see the year, use YYYY-01-01 format.
                 Assess its validity based on visual cues. Is it blurry? Does it look like a real, unaltered ID?
             `;
             generationConfig = {
@@ -114,7 +119,7 @@ export const verifySelfieWithAI = async (req: Request, res: Response) => {
             1. Compare the facial features in the ID document and the selfie.
             2. Determine if they belong to the same person.
             3. Assess the 'liveness' of the selfie. Does it look like a real person, or a photo of a photo/screen?
-            4. Provide a confidence level for the match. The confidence must be one of the following exact strings: 'High', 'Medium', or 'Low'.
+            4. Provide a confidence level for the match. The confidence must be one of the following exact strings: 'high', 'medium', or 'low' (all lowercase).
         `;
 
         const generationConfig: GenerationConfig = {
@@ -156,7 +161,34 @@ export const assessRiskWithAI = async (req: Request, res: Response) => {
         if (!idData || !addressData || !selfieResult) {
             return res.status(400).json({ error: 'Missing data for risk assessment.' });
         }
-        
+
+        // Normalize date format - ensure YYYY-MM-DD
+        if (idData.dateOfBirth) {
+            const dob = idData.dateOfBirth;
+            console.log('🔍 DEBUG - Original DOB from frontend:', dob);
+
+            // Check if it's just a year (4 digits)
+            if (/^\d{4}$/.test(dob)) {
+                idData.dateOfBirth = `${dob}-01-01`;
+                console.log('⚠️  Normalized year-only DOB to:', idData.dateOfBirth);
+            }
+            // Check if it's in different format and try to parse
+            else if (!/^\d{4}-\d{2}-\d{2}$/.test(dob)) {
+                // Try to parse other formats
+                const parsedDate = new Date(dob);
+                if (!isNaN(parsedDate.getTime())) {
+                    const year = parsedDate.getFullYear();
+                    const month = String(parsedDate.getMonth() + 1).padStart(2, '0');
+                    const day = String(parsedDate.getDate()).padStart(2, '0');
+                    idData.dateOfBirth = `${year}-${month}-${day}`;
+                    console.log('⚠️  Normalized DOB to:', idData.dateOfBirth);
+                } else {
+                    console.error('❌ Invalid date format:', dob);
+                    return res.status(400).json({error: 'Invalid date of birth format. Expected YYYY-MM-DD.'});
+                }
+            }
+        }
+
         const prompt = `
             Assess the KYC data below and provide a risk profile.
             
@@ -169,7 +201,7 @@ export const assessRiskWithAI = async (req: Request, res: Response) => {
             2.  **Medium Risk:** Face match confidence is 'Low' or 'Medium'. Minor name discrepancy (e.g., missing middle name).
             3.  **Low Risk:** Face match is true with 'High' confidence. All data is consistent and both documents were flagged as valid.
 
-            Provide a risk level. The risk level must be one of the following exact strings: 'Low', 'Medium', or 'High'. Also provide a brief justification for your decision.
+            Provide a risk level. The risk level must be one of the following exact strings: 'low', 'medium', or 'high'. Also provide a brief justification for your decision.
         `;
         
         const generationConfig: GenerationConfig = {
@@ -191,19 +223,19 @@ export const assessRiskWithAI = async (req: Request, res: Response) => {
 
         const riskProfile = JSON.parse(result.response.text());
 
-        // Determine status based on risk level
-        let status: 'Approved' | 'Pending Review' | 'Rejected';
-        if (riskProfile.riskLevel === 'Low') {
-            status = 'Approved';
-        } else if (riskProfile.riskLevel === 'Medium') {
-            status = 'Pending Review';
+        // Determine status based on risk level (lowercase to match database constraint)
+        let status: 'approved' | 'pending_review' | 'rejected';
+        if (riskProfile.riskLevel === 'low' || riskProfile.riskLevel === 'Low') {
+            status = 'approved';
+        } else if (riskProfile.riskLevel === 'medium' || riskProfile.riskLevel === 'Medium') {
+            status = 'pending_review';
         } else {
-            status = 'Rejected';
+            status = 'rejected';
         }
 
-        // Save the application to the store
+        // Create application object
         const applicationId = crypto.randomUUID();
-        applications.set(applicationId, {
+        const application = {
             id: applicationId,
             status,
             submittedAt: new Date().toISOString(),
@@ -215,7 +247,20 @@ export const assessRiskWithAI = async (req: Request, res: Response) => {
             addressImage: addressImage || '',
             selfieImage: selfieImage || '',
             auditLog: auditLog || []
-        });
+        };
+
+        // Save to in-memory store (always works)
+        applications.set(applicationId, application);
+        console.log(`✅ Application ${applicationId} saved to memory`);
+
+        // Try to save to database (fallback if fails)
+        try {
+            await appRepo.create(application);
+            console.log(`✅ Application ${applicationId} saved to database`);
+        } catch (dbError) {
+            console.warn(`⚠️  Database save failed, using in-memory only:`, dbError);
+            // Continue anyway - data is in memory
+        }
 
         res.status(200).json({...riskProfile, applicationId});
 

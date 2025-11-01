@@ -1,19 +1,30 @@
 // backend/src/controllers/adminController.ts
 
 import {Request, Response} from 'express';
+import bcrypt from 'bcryptjs';
 import {applications, Application} from '../models/applicationStore.js';
+import {ApplicationRepository} from '../repositories/applicationRepository.js';
+import {generateToken, AuthRequest} from '../middleware/auth.js';
 
-// Simple hardcoded credentials for demo purposes
-// In production, use proper authentication with hashed passwords
-const ADMIN_CREDENTIALS = {
-    username: 'admin',
-    password: 'admin123' // Change this!
-};
+// Initialize repository
+const appRepo = new ApplicationRepository();
+
+// Admin users database (in production, this would be in PostgreSQL)
+const adminUsers = new Map([
+    ['admin', {
+        id: '1',
+        username: 'admin',
+        // Password: admin123 (hashed with bcrypt)
+        passwordHash: '$2b$10$t7y4h2kf.hlxsvr.4RCZSuXL5qldXyUOtqsCQeNW7s.Js3/GvG.RO',
+        role: 'admin',
+        email: 'admin@kyc.com'
+    }]
+]);
 
 /**
- * Admin login endpoint
+ * Admin login with JWT token generation
  */
-export const adminLogin = async (req: Request, res: Response) => {
+export const login = async (req: Request, res: Response) => {
     try {
         const {username, password} = req.body;
 
@@ -21,18 +32,37 @@ export const adminLogin = async (req: Request, res: Response) => {
             return res.status(400).json({error: 'Username and password are required.'});
         }
 
-        if (username === ADMIN_CREDENTIALS.username && password === ADMIN_CREDENTIALS.password) {
-            // In production, generate a proper JWT token
-            return res.status(200).json({
-                success: true,
-                token: 'admin-session-token',
-                message: 'Login successful'
-            });
+        // Find admin user
+        const admin = adminUsers.get(username);
+        if (!admin) {
+            return res.status(401).json({error: 'Invalid credentials.'});
         }
 
-        return res.status(401).json({error: 'Invalid credentials.'});
+        // Verify password
+        const isValidPassword = await bcrypt.compare(password, admin.passwordHash);
+        if (!isValidPassword) {
+            return res.status(401).json({error: 'Invalid credentials.'});
+        }
+
+        // Generate JWT token
+        const token = generateToken({
+            id: admin.id,
+            username: admin.username,
+            role: admin.role
+        });
+
+        res.status(200).json({
+            success: true,
+            token,
+            user: {
+                id: admin.id,
+                username: admin.username,
+                role: admin.role,
+                email: admin.email
+            }
+        });
     } catch (error) {
-        console.error('Error in adminLogin:', error);
+        console.error('Error in login:', error);
         res.status(500).json({error: 'Login failed.'});
     }
 };
@@ -40,24 +70,35 @@ export const adminLogin = async (req: Request, res: Response) => {
 /**
  * Get all applications with optional filtering
  */
-export const getApplications = async (req: Request, res: Response) => {
+export const getApplications = async (req: AuthRequest, res: Response) => {
     try {
-        const {status} = req.query;
+        const statusFilter = req.query.status as string;
 
-        let filteredApps = Array.from(applications.values());
+        // Try database first
+        try {
+            const dbApplications = await appRepo.findAll();
 
-        if (status && typeof status === 'string') {
-            filteredApps = filteredApps.filter(app => app.status === status);
+            let filtered = dbApplications;
+            if (statusFilter && statusFilter !== 'all') {
+                filtered = dbApplications.filter(app => app.status === statusFilter);
+            }
+
+            return res.status(200).json(filtered);
+        } catch (dbError) {
+            console.warn('Database query failed, using in-memory store:', dbError);
         }
 
-        // Sort by submission date (newest first)
-        filteredApps.sort((a, b) =>
-            new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime()
-        );
+        // Fallback to in-memory store
+        const allApplications = Array.from(applications.values());
 
-        res.status(200).json(filteredApps);
+        let filtered = allApplications;
+        if (statusFilter && statusFilter !== 'all') {
+            filtered = allApplications.filter(app => app.status === statusFilter);
+        }
+
+        res.status(200).json(filtered);
     } catch (error) {
-        console.error('Error in getApplications:', error);
+        console.error('Error fetching applications:', error);
         res.status(500).json({error: 'Failed to fetch applications.'});
     }
 };
@@ -65,67 +106,148 @@ export const getApplications = async (req: Request, res: Response) => {
 /**
  * Get a single application by ID
  */
-export const getApplicationById = async (req: Request, res: Response) => {
+export const getApplicationById = async (req: AuthRequest, res: Response) => {
     try {
         const {id} = req.params;
 
-        const application = applications.get(id);
+        // Try database first
+        try {
+            const dbApplication = await appRepo.findById(id);
+            if (dbApplication) {
+                return res.status(200).json(dbApplication);
+            }
+        } catch (dbError) {
+            console.warn('Database query failed:', dbError);
+        }
 
+        // Fallback to in-memory store
+        const application = applications.get(id);
         if (!application) {
             return res.status(404).json({error: 'Application not found.'});
         }
 
         res.status(200).json(application);
     } catch (error) {
-        console.error('Error in getApplicationById:', error);
+        console.error('Error fetching application:', error);
         res.status(500).json({error: 'Failed to fetch application.'});
     }
 };
 
 /**
- * Manually adjudicate an application (Approve or Reject)
+ * Update application status (requires authentication)
  */
-export const adjudicateApplication = async (req: Request, res: Response) => {
+export const updateApplicationStatus = async (req: AuthRequest, res: Response) => {
     try {
         const {id} = req.params;
         const {decision, notes} = req.body;
 
-        if (!decision || !['Approved', 'Rejected'].includes(decision)) {
-            return res.status(400).json({error: 'Valid decision (Approved or Rejected) is required.'});
+        if (!decision || !['approved', 'rejected'].includes(decision.toLowerCase())) {
+            return res.status(400).json({error: 'Valid decision (approved or rejected) is required.'});
         }
 
         if (!notes || notes.trim() === '') {
-            return res.status(400).json({error: 'Notes are required for manual adjudication.'});
+            return res.status(400).json({error: 'Review notes are required.'});
         }
 
-        const application = applications.get(id);
+        const reviewedBy = req.user?.username || 'admin';
 
+        // Try database update first
+        try {
+            await appRepo.updateStatus(
+                id,
+                decision.toLowerCase() as 'approved' | 'rejected',
+                notes,
+                reviewedBy
+            );
+
+            const updatedApp = await appRepo.findById(id);
+            if (updatedApp) {
+                return res.status(200).json({
+                    success: true,
+                    application: updatedApp
+                });
+            }
+        } catch (dbError) {
+            console.warn('Database update failed, updating in-memory store:', dbError);
+        }
+
+        // Fallback to in-memory update
+        const application = applications.get(id);
         if (!application) {
             return res.status(404).json({error: 'Application not found.'});
         }
 
         // Update the application
-        application.status = decision;
+        application.status = decision.toLowerCase();
         application.manualReview = {
             reviewedAt: new Date().toISOString(),
-            reviewedBy: 'admin', // In production, get from JWT token
-            decision,
+            reviewedBy: reviewedBy,
+            decision: decision.toLowerCase(),
             notes: notes.trim()
         };
 
         // Add to audit log
         const timestamp = new Date().toISOString().replace('T', ' ').substring(0, 19);
-        application.auditLog.push(`[${timestamp}] Manual review: ${decision} - ${notes}`);
+        application.auditLog.push(`[${timestamp}] Manual review by ${reviewedBy}: ${decision.toLowerCase()} - ${notes}`);
 
         applications.set(id, application);
 
         res.status(200).json({
             success: true,
-            message: 'Application adjudicated successfully.',
             application
         });
     } catch (error) {
-        console.error('Error in adjudicateApplication:', error);
-        res.status(500).json({error: 'Failed to adjudicate application.'});
+        console.error('Error updating application:', error);
+        res.status(500).json({error: 'Failed to update application.'});
+    }
+};
+
+/**
+ * Create a new admin user (requires admin role)
+ */
+export const createAdminUser = async (req: AuthRequest, res: Response) => {
+    try {
+        // Check if user is admin
+        if (req.user?.role !== 'admin') {
+            return res.status(403).json({error: 'Only admins can create new admin users.'});
+        }
+
+        const {username, password, email, role = 'reviewer'} = req.body;
+
+        if (!username || !password || !email) {
+            return res.status(400).json({error: 'Username, password, and email are required.'});
+        }
+
+        // Check if user already exists
+        if (adminUsers.has(username)) {
+            return res.status(400).json({error: 'Username already exists.'});
+        }
+
+        // Hash password
+        const passwordHash = await bcrypt.hash(password, 10);
+
+        // Create new admin user
+        const newAdmin = {
+            id: Date.now().toString(),
+            username,
+            passwordHash,
+            email,
+            role
+        };
+
+        adminUsers.set(username, newAdmin);
+
+        res.status(201).json({
+            success: true,
+            user: {
+                id: newAdmin.id,
+                username: newAdmin.username,
+                email: newAdmin.email,
+                role: newAdmin.role
+            }
+        });
+    } catch (error) {
+        console.error('Error creating admin user:', error);
+        res.status(500).json({error: 'Failed to create admin user.'});
     }
 };
