@@ -211,3 +211,71 @@ export const getAuditStatistics = (startDate?: Date, endDate?: Date) => {
         }, {} as Record<string, number>),
     };
 };
+
+/**
+ * AuditLog interface for GDPR compliance
+ * Provides methods compatible with GDPR service
+ */
+export const auditLog = {
+    /**
+     * Log an audit event (simplified interface for GDPR)
+     */
+    log: async (params: {
+        applicationId: string;
+        action: string;
+        actor: string;
+        details: string;
+        changes?: any;
+    }): Promise<void> => {
+        const entry = createAuditLog({
+            action: params.action as AuditAction,
+            category: AuditCategory.APPLICATION,
+            severity: AuditSeverity.INFO,
+            actor: {
+                id: null,
+                type: params.actor as 'system' | 'admin' | 'ai' | 'user',
+            },
+            target: {
+                type: 'application',
+                id: params.applicationId,
+            },
+            details: {
+                message: params.details,
+                newState: params.changes,
+            },
+        });
+
+        console.log(`📝 Audit log created: ${params.action} for ${params.applicationId}`);
+    },
+
+    /**
+     * Get logs by application ID
+     */
+    getLogsByApplicationId: async (applicationId: string): Promise<Array<{
+        timestamp: Date;
+        action: string;
+        actor: string;
+        changes: any;
+    }>> => {
+        const logs = getApplicationAuditLogs(applicationId);
+        return logs.map(log => ({
+            timestamp: log.timestamp,
+            action: log.action,
+            actor: log.actor.type,
+            changes: log.details.newState,
+        }));
+    },
+
+    /**
+     * Get all logs
+     */
+    getAllLogs: async (): Promise<Array<{
+        action: string;
+        timestamp: Date;
+    }>> => {
+        return auditLogs.map(log => ({
+            action: log.action,
+            timestamp: log.timestamp,
+        }));
+    },
+};

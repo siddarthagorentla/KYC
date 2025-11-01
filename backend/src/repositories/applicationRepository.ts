@@ -314,4 +314,59 @@ export class ApplicationRepository {
             client.release();
         }
     }
+
+    /**
+     * Get all applications (alias for findAll)
+     */
+    async getAllApplications(): Promise<Application[]> {
+        return this.findAll();
+    }
+
+    /**
+     * Get application by ID (alias for findById)
+     */
+    async getApplicationById(id: string): Promise<Application | null> {
+        return this.findById(id);
+    }
+
+    /**
+     * Anonymize application (for GDPR deletion)
+     */
+    async anonymizeApplication(id: string): Promise<void> {
+        const client = await pool.connect();
+        try {
+            await client.query('BEGIN');
+
+            // Anonymize extracted data
+            await client.query(
+                `UPDATE extracted_data
+                 SET full_name       = 'DELETED',
+                     document_number = 'DELETED',
+                     address         = 'DELETED',
+                     date_of_birth   = NULL
+                 WHERE application_id = $1`,
+                [id]
+            );
+
+            // Mark application as deleted
+            await client.query(
+                `UPDATE kyc_applications
+                 SET decision_notes = 'DATA DELETED - GDPR REQUEST'
+                 WHERE id = $1`,
+                [id]
+            );
+
+            await client.query('COMMIT');
+            console.log(`✅ Application ${id} anonymized`);
+        } catch (error) {
+            await client.query('ROLLBACK');
+            console.error('❌ Error anonymizing application:', error);
+            throw error;
+        } finally {
+            client.release();
+        }
+    }
 }
+
+// Export singleton instance
+export const applicationRepository = new ApplicationRepository();
