@@ -6,6 +6,7 @@ import FileUpload from './components/FileUpload';
 import SelfieCaptureStep from './components/SelfieCaptureStep';
 import ReviewStep from './components/ReviewStep';
 import ResultStep from './components/ResultStep';
+import ContactInfoStep from './components/ContactInfoStep';
 import { KYCStep, DocumentData, KYCResult, RiskLevel, SelfieVerificationResult } from './types';
 import { extractAndVerifyDocument, verifySelfie, assessRisk } from './services/geminiService';
 import ExclamationTriangleIcon from './components/icons/ExclamationTriangleIcon';
@@ -20,15 +21,25 @@ import { IdCardIcon, CameraIcon, MapPinIcon, MagnifyingGlassIcon, SparklesIcon }
 
 const App: React.FC = () => {
   const steps = [
+      {name: 'Contact Info',
+          icon: <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                    d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+          </svg>
+      },
     { name: 'Upload ID', icon: <IdCardIcon /> },
     { name: 'Selfie Check', icon: <CameraIcon /> },
     { name: 'Address Proof', icon: <MapPinIcon /> },
     { name: 'Review', icon: <MagnifyingGlassIcon /> },
     { name: 'Result', icon: <SparklesIcon /> },
   ];
-  const [currentStep, setCurrentStep] = useState<KYCStep>(KYCStep.ID_UPLOAD);
-  
-  const [idDocumentFile, setIdDocumentFile] = useState<File | null>(null);
+    const [currentStep, setCurrentStep] = useState<KYCStep>(KYCStep.CONTACT_INFO);
+
+    // Contact information state
+    const [email, setEmail] = useState<string>('');
+    const [phone, setPhone] = useState<string>('');
+
+    const [idDocumentFile, setIdDocumentFile] = useState<File | null>(null);
   const [selfieFile, setSelfieFile] = useState<File | null>(null);
   const [addressDocumentFile, setAddressDocumentFile] = useState<File | null>(null);
 
@@ -57,7 +68,9 @@ const App: React.FC = () => {
   }, [addToLog]);
 
   const resetState = () => {
-    setCurrentStep(KYCStep.ID_UPLOAD);
+      setCurrentStep(KYCStep.CONTACT_INFO);
+      setEmail('');
+      setPhone('');
     setIdDocumentFile(null);
     setSelfieFile(null);
     setAddressDocumentFile(null);
@@ -73,6 +86,13 @@ const App: React.FC = () => {
       setAddressImageBase64('');
     addToLog('New verification process started.');
   };
+
+    const handleContactInfoSubmit = useCallback((submittedEmail: string, submittedPhone: string) => {
+        setEmail(submittedEmail);
+        setPhone(submittedPhone);
+        addToLog(`Contact information provided: ${submittedEmail}${submittedPhone ? ', ' + submittedPhone : ''}`);
+        setCurrentStep(KYCStep.ID_UPLOAD);
+    }, [addToLog]);
   
   const handleIdUpload = useCallback(async (file: File) => {
     setIsLoading(true);
@@ -202,6 +222,7 @@ const App: React.FC = () => {
     setIsLoading(true);
     setError(null);
     addToLog('Final risk assessment started.');
+      addToLog(`Notifications will be sent to: ${email}${phone ? ', ' + phone : ''}`);
     try {
         const profile = await assessRisk(
             extractedIdData,
@@ -210,7 +231,9 @@ const App: React.FC = () => {
             idImageBase64,
             addressImageBase64,
             selfieImageBase64,
-            auditLog
+            auditLog,
+            email,
+            phone
         );
         let status: 'approved' | 'pending_review' | 'rejected';
         const riskLevelStr = String(profile.riskLevel).toLowerCase();
@@ -224,6 +247,10 @@ const App: React.FC = () => {
         addToLog(`Risk assessment complete. Level: ${profile.riskLevel}. Final Status: ${status}.`);
         if (profile.applicationId) {
             addToLog(`Application saved with ID: ${profile.applicationId}`);
+            addToLog(`📧 Email notification sent to: ${email}`);
+            if (phone) {
+                addToLog(`📱 SMS notification sent to: ${phone}`);
+            }
         }
         setKycResult({ status, profile });
         setCurrentStep(KYCStep.RESULT);
@@ -234,7 +261,7 @@ const App: React.FC = () => {
     } finally {
         setIsLoading(false);
     }
-  }, [extractedIdData, extractedAddressData, selfieVerificationResult, idImageBase64, addressImageBase64, selfieImageBase64, auditLog, addToLog]);
+  }, [extractedIdData, extractedAddressData, selfieVerificationResult, idImageBase64, addressImageBase64, selfieImageBase64, auditLog, email, phone, addToLog]);
 
     const goHome = () => {
         window.location.href = '/';
@@ -247,7 +274,7 @@ const App: React.FC = () => {
     };
 
     const handlePrevious = () => {
-        if (currentStep > KYCStep.ID_UPLOAD) {
+        if (currentStep > KYCStep.CONTACT_INFO) {
             setCurrentStep((prev) => (prev - 1) as KYCStep);
             setError(null);
         }
@@ -255,6 +282,8 @@ const App: React.FC = () => {
 
     const canProceedToNext = () => {
         switch (currentStep) {
+            case KYCStep.CONTACT_INFO:
+                return email !== '';
             case KYCStep.ID_UPLOAD:
                 return extractedIdData !== null && idDocumentFile !== null;
             case KYCStep.SELFIE_UPLOAD:
@@ -396,10 +425,11 @@ const App: React.FC = () => {
                                 <div className="flex items-center space-x-3">
                                     <div
                                         className="w-10 h-10 bg-white/20 backdrop-blur-sm rounded-lg flex items-center justify-center">
-                                        <span className="text-2xl font-bold text-white">{currentStep}</span>
+                                        <span className="text-2xl font-bold text-white">{currentStep + 1}</span>
                                     </div>
                                     <div>
                                         <h3 className="text-xl font-bold text-white">
+                                            {currentStep === 0 && 'Contact Information'}
                                             {currentStep === 1 && 'Upload ID Document'}
                                             {currentStep === 2 && 'Selfie Verification'}
                                             {currentStep === 3 && 'Address Proof'}
@@ -407,6 +437,7 @@ const App: React.FC = () => {
                                             {currentStep === 5 && 'Verification Result'}
                                         </h3>
                                         <p className="text-sm text-white/80">
+                                            {currentStep === 0 && 'Get notified about your application status'}
                                             {currentStep === 1 && 'Passport, Driver\'s License, or National ID'}
                                             {currentStep === 2 && 'Live photo for identity verification'}
                                             {currentStep === 3 && 'Utility bill or bank statement'}
@@ -426,6 +457,8 @@ const App: React.FC = () => {
 
                         {/* Card Body */}
                         <div className="p-8 lg:p-12">
+                            {currentStep === 0 &&
+                                <ContactInfoStep onSubmit={handleContactInfoSubmit} isLoading={isLoading}/>}
                             {currentStep === 1 && <FileUpload title="Upload Identity Document"
                                                               description="Please provide a clear image of your Passport, Driver's License, or National ID."
                                                               onFileSelect={handleIdUpload} isLoading={isLoading}/>}
@@ -466,8 +499,8 @@ const App: React.FC = () => {
                                     </button>
                                 </motion.div>
                             )}
-                            {/* Navigation Buttons - Only show on steps 1-3 */}
-                            {currentStep < KYCStep.REVIEW && (
+                            {/* Navigation Buttons - Only show on steps 1-3 (not on contact info, review, or result) */}
+                            {currentStep > KYCStep.CONTACT_INFO && currentStep < KYCStep.REVIEW && (
                                 <div className="flex justify-between mt-8">
                                     {currentStep > KYCStep.ID_UPLOAD ? (
                                         <button

@@ -11,6 +11,7 @@ import {
     logApplicationDecision,
     logDashboardAccess
 } from '../utils/auditHelper.js';
+import {notificationService} from '../services/notificationService.js';
 
 // Initialize repository
 const appRepo = new ApplicationRepository();
@@ -178,6 +179,34 @@ export const updateApplicationStatus = async (req: AuthRequest, res: Response) =
 
             const updatedApp = await appRepo.findById(id);
             if (updatedApp) {
+                // Send notification to customer
+                try {
+                    const customerName = updatedApp.idData?.fullName || 'Customer';
+                    const customerEmail = 'customer@example.com'; // TODO: Get from application data
+
+                    if (decision.toLowerCase() === 'approved') {
+                        await notificationService.notifyApplicationApproved(
+                            id,
+                            customerName,
+                            customerEmail,
+                            undefined,
+                            updatedApp.riskProfile?.riskLevel
+                        );
+                        console.log(`📧 Admin approval notification sent`);
+                    } else {
+                        await notificationService.notifyApplicationRejected(
+                            id,
+                            customerName,
+                            customerEmail,
+                            undefined,
+                            notes
+                        );
+                        console.log(`📧 Admin rejection notification sent`);
+                    }
+                } catch (notifError) {
+                    console.error('⚠️  Notification error (non-fatal):', notifError);
+                }
+
                 return res.status(200).json({
                     success: true,
                     application: updatedApp
@@ -207,6 +236,34 @@ export const updateApplicationStatus = async (req: AuthRequest, res: Response) =
         application.auditLog.push(`[${timestamp}] Manual review by ${reviewedBy}: ${decision.toLowerCase()} - ${notes}`);
 
         applications.set(id, application);
+
+        // Send notification to customer
+        try {
+            const customerName = application.idData?.fullName || 'Customer';
+            const customerEmail = 'customer@example.com'; // TODO: Get from application data
+
+            if (decision.toLowerCase() === 'approved') {
+                await notificationService.notifyApplicationApproved(
+                    id,
+                    customerName,
+                    customerEmail,
+                    undefined,
+                    application.riskProfile?.riskLevel
+                );
+                console.log(`📧 Admin approval notification sent`);
+            } else {
+                await notificationService.notifyApplicationRejected(
+                    id,
+                    customerName,
+                    customerEmail,
+                    undefined,
+                    notes
+                );
+                console.log(`📧 Admin rejection notification sent`);
+            }
+        } catch (notifError) {
+            console.error('⚠️  Notification error (non-fatal):', notifError);
+        }
 
         res.status(200).json({
             success: true,

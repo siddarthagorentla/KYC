@@ -87,6 +87,8 @@ export const verifySelfie = async (idFile: File, selfieFile: File): Promise<Self
  * @param addressImage Base64 encoded address proof image.
  * @param selfieImage Base64 encoded selfie image.
  * @param auditLog The complete audit trail.
+ * @param email Customer email for notifications.
+ * @param phone Customer phone for SMS notifications.
  * @returns A promise that resolves to the final RiskProfile with applicationId.
  */
 export const assessRisk = async (
@@ -96,7 +98,9 @@ export const assessRisk = async (
     idImage?: string,
     addressImage?: string,
     selfieImage?: string,
-    auditLog?: string[]
+    auditLog?: string[],
+    email?: string,
+    phone?: string
 ): Promise<RiskProfile & { applicationId?: string }> => {
     try {
         // Use the absolute URL to your backend
@@ -112,7 +116,9 @@ export const assessRisk = async (
                 idImage,
                 addressImage,
                 selfieImage,
-                auditLog
+                auditLog,
+                email,
+                phone
             }),
         });
         return handleApiResponse(response);

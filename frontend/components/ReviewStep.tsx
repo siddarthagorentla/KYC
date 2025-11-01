@@ -43,8 +43,32 @@ const ReviewStep: React.FC<ReviewStepProps> = ({
 
   return (
     <div className="w-full max-w-2xl mx-auto">
-      <h2 className="text-xl font-semibold text-center text-gray-800 dark:text-gray-200">Confirm Extracted Information</h2>
-      <p className="mt-1 text-sm text-center text-gray-500 dark:text-gray-400">Please review the data extracted by our AI from your documents.</p>
+        {/* Notification Info Box */}
+        <div
+            className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 border border-blue-200 dark:border-blue-800 rounded-xl p-4">
+            <div className="flex items-start space-x-3">
+                <svg className="w-6 h-6 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" fill="none"
+                     stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                          d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                <div className="flex-1">
+                    <h4 className="text-sm font-semibold text-blue-900 dark:text-blue-300 mb-1">
+                        📧 You'll receive instant notifications
+                    </h4>
+                    <p className="text-xs text-blue-800 dark:text-blue-400">
+                        We'll send you an email and SMS (if provided) with your application status once submitted.
+                        Low-risk applications are typically approved within minutes!
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <div className="text-center mb-6">
+            <h2 className="text-xl font-semibold text-gray-800 dark:text-gray-200">Confirm Extracted Information</h2>
+            <p className="mt-1 text-sm text-center text-gray-500 dark:text-gray-400">Please review the data extracted by
+                our AI from your documents.</p>
+        </div>
       
       {namesMismatch && (
         <div className="mt-6 w-full p-4 rounded-md bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300 flex items-start space-x-3">

@@ -1,4 +1,5 @@
 export enum KYCStep {
+    CONTACT_INFO = 0,
   ID_UPLOAD = 1,
   SELFIE_UPLOAD = 2,
   ADDRESS_UPLOAD = 3,

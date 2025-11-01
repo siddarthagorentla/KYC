@@ -13,6 +13,7 @@ import {
     logFaceVerification,
     logSystemError
 } from '../utils/auditHelper.js';
+import {notificationService} from '../services/notificationService.js';
 
 // Initialize repository
 const appRepo = new ApplicationRepository();
@@ -169,7 +170,17 @@ export const verifySelfieWithAI = async (req: Request, res: Response) => {
 
 export const assessRiskWithAI = async (req: Request, res: Response) => {
     try {
-        const {idData, addressData, selfieResult, idImage, addressImage, selfieImage, auditLog} = req.body;
+        const {
+            idData,
+            addressData,
+            selfieResult,
+            idImage,
+            addressImage,
+            selfieImage,
+            auditLog,
+            email,
+            phone
+        } = req.body;
         if (!idData || !addressData || !selfieResult) {
             return res.status(400).json({ error: 'Missing data for risk assessment.' });
         }
@@ -273,6 +284,58 @@ export const assessRiskWithAI = async (req: Request, res: Response) => {
         } catch (dbError) {
             console.warn(`⚠️  Database save failed, using in-memory only:`, dbError);
             // Continue anyway - data is in memory
+        }
+
+        // ============================================
+        // SEND NOTIFICATIONS
+        // ============================================
+
+        // Extract customer name and contact info
+        const customerName = idData.fullName || 'Customer';
+        const customerEmail = email || 'test@example.com'; // Use provided email or fallback
+        const customerPhone = phone || undefined;
+
+        try {
+            // Send initial submission notification
+            await notificationService.notifyApplicationSubmitted(
+                applicationId,
+                customerName,
+                customerEmail,
+                customerPhone
+            );
+            console.log(`📧 Submission notification sent to ${customerEmail}`);
+
+            // Send status-specific notification
+            if (status === 'approved') {
+                await notificationService.notifyApplicationApproved(
+                    applicationId,
+                    customerName,
+                    customerEmail,
+                    customerPhone,
+                    riskProfile.riskLevel
+                );
+                console.log(`📧 Approval notification sent to ${customerEmail}`);
+            } else if (status === 'pending_review') {
+                await notificationService.notifyApplicationPendingReview(
+                    applicationId,
+                    customerName,
+                    customerEmail,
+                    customerPhone
+                );
+                console.log(`📧 Pending review notification sent to ${customerEmail}`);
+            } else if (status === 'rejected') {
+                await notificationService.notifyApplicationRejected(
+                    applicationId,
+                    customerName,
+                    customerEmail,
+                    customerPhone,
+                    riskProfile.justification
+                );
+                console.log(`📧 Rejection notification sent to ${customerEmail}`);
+            }
+        } catch (notifError) {
+            // Don't fail the request if notifications fail
+            console.error('⚠️  Notification error (non-fatal):', notifError);
         }
 
         res.status(200).json({...riskProfile, applicationId});
