@@ -31,6 +31,7 @@ export enum RiskLevel {
 export interface RiskProfile {
     riskLevel: RiskLevel;
     justification: string;
+    applicationId?: string;
 }
 
 export interface KYCResult {

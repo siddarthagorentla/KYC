@@ -13,11 +13,14 @@ import {
 import {getAllAuditLogs, getApplicationAudit, getAuditStats, exportAuditLogs} from './controllers/auditController.js';
 import {authMiddleware} from './middleware/auth.js';
 import {testConnection} from './config/database.js';
+import {ApplicationRepository} from './repositories/applicationRepository.js';
+import {reminderService} from './services/reminderService.js';
 
 dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 8000;
+const appRepo = new ApplicationRepository();
 
 // Middleware
 app.use(cors());
@@ -44,6 +47,29 @@ app.post('/api/gemini/verify-selfie', upload.fields([
 app.post('/api/gemini/assess-risk', assessRiskWithAI);
 app.post('/api/gemini/chat', handleChat);
 
+// Public route - Application status tracking
+app.get('/api/applications/status/:id', async (req, res) => {
+    try {
+        const {id} = req.params;
+        const application = await appRepo.findById(id);
+
+        if (!application) {
+            return res.status(404).json({error: 'Application not found'});
+        }
+
+        res.status(200).json({
+            id: application.id,
+            status: application.status,
+            submittedAt: application.submittedAt,
+            riskLevel: application.riskProfile.riskLevel,
+            justification: application.riskProfile.justification
+        });
+    } catch (error) {
+        console.error('Error fetching application status:', error);
+        res.status(500).json({error: 'Failed to fetch application status'});
+    }
+});
+
 // Public route - Admin login
 app.post('/api/admin/login', login);
 
@@ -67,7 +93,11 @@ app.listen(PORT, async () => {
     const dbConnected = await testConnection();
     if (dbConnected) {
         console.log('✅ PostgreSQL database connected - data will be persisted');
+
+        // Start reminder scheduler only if database is connected
+        reminderService.startScheduler();
     } else {
         console.warn('⚠️  PostgreSQL not connected - using in-memory storage only');
+        console.warn('⚠️  Reminder service disabled (requires database)');
     }
 });

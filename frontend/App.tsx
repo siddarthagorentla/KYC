@@ -473,7 +473,12 @@ const App: React.FC = () => {
                                             selfieResult={selfieVerificationResult} onConfirm={handleConfirmAndAssess}
                                             onRestart={resetState} isLoading={isLoading} onPrevious={handlePrevious}/>}
                             {currentStep === 5 &&
-                                <ResultStep result={kycResult} auditLog={auditLog} onRestart={resetState}/>}
+                                <ResultStep
+                                    result={kycResult}
+                                    auditLog={auditLog}
+                                    onRestart={resetState}
+                                    applicationId={kycResult?.profile?.applicationId}
+                                />}
 
                             {/* Error Display */}
                             {error && (

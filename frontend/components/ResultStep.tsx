@@ -7,11 +7,13 @@ import InformationCircleIcon from './icons/InformationCircleIcon';
 import ExclamationTriangleIcon from './icons/ExclamationTriangleIcon';
 import { motion } from 'framer-motion';
 import AuditTrail from './AuditTrail';
+import {useNavigate} from 'react-router-dom';
 
 interface ResultStepProps {
   result: KYCResult | null;
   auditLog: string[];
   onRestart: () => void;
+    applicationId?: string;
 }
 
 // Helper function to display status with proper formatting
@@ -24,8 +26,10 @@ const getStatusDisplay = (status: string): string => {
     return statusMap[status] || status;
 };
 
-const ResultStep: React.FC<ResultStepProps> = ({ result, auditLog, onRestart }) => {
-  if (!result) {
+const ResultStep: React.FC<ResultStepProps> = ({result, auditLog, onRestart, applicationId}) => {
+    const navigate = useNavigate();
+
+    if (!result) {
     return (
       <div className="text-center">
         <p className="text-gray-600 dark:text-gray-400">An unexpected error occurred. Please try again.</p>
@@ -97,17 +101,67 @@ const ResultStep: React.FC<ResultStepProps> = ({ result, auditLog, onRestart }) 
         <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
           <span className="font-medium text-gray-800 dark:text-gray-200">Justification:</span> {profile.justification}
         </p>
+          {applicationId && (
+              <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
+                  <span className="font-medium text-gray-800 dark:text-gray-200">Application ID:</span> {applicationId}
+              </p>
+          )}
       </div>
 
       <AuditTrail log={auditLog} />
-      
-      <button
-        type="button"
-        onClick={onRestart}
-        className="mt-8 w-full max-w-xs mx-auto rounded-md bg-indigo-600 px-3.5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-      >
-        Start New Verification
-      </button>
+
+        {/* Status Tracking Button */}
+        {applicationId && (
+            <motion.div
+                initial={{opacity: 0, y: 20}}
+                animate={{opacity: 1, y: 0}}
+                transition={{delay: 0.5}}
+                className="mt-6 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-xl border border-blue-200 dark:border-blue-800"
+            >
+                <div className="flex items-start space-x-3">
+                    <svg className="w-5 h-5 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" fill="none"
+                         stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                              d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                    <div className="flex-1 text-left">
+                        <h4 className="text-sm font-semibold text-gray-900 dark:text-white">Track Your Application</h4>
+                        <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">
+                            You can check your application status anytime using the link below. We'll also send you
+                            email updates.
+                        </p>
+                        <button
+                            onClick={() => navigate(`/status/${applicationId}`)}
+                            className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 transition-colors"
+                        >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7"/>
+                            </svg>
+                            View Status Dashboard
+                        </button>
+                    </div>
+                </div>
+            </motion.div>
+        )}
+
+        <div className="flex flex-col sm:flex-row gap-3 mt-8">
+            {status === 'rejected' && (
+                <button
+                    type="button"
+                    onClick={onRestart}
+                    className="flex-1 rounded-md bg-gradient-to-r from-indigo-600 to-purple-600 px-3.5 py-2.5 text-sm font-semibold text-white shadow-sm hover:from-indigo-700 hover:to-purple-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                >
+                    Submit New Application
+                </button>
+            )}
+            <button
+                type="button"
+                onClick={() => window.location.href = '/'}
+                className={`${status === 'rejected' ? 'flex-1' : 'w-full max-w-xs mx-auto'} rounded-md bg-white dark:bg-gray-800 px-3.5 py-2.5 text-sm font-semibold text-gray-700 dark:text-gray-300 shadow-sm border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700`}
+            >
+                Back to Home
+            </button>
+        </div>
     </div>
   );
 };
