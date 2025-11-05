@@ -299,14 +299,32 @@ const ApplicationDetailModal: React.FC<ApplicationDetailModalProps> = ({
                                                             Level: {application.riskProfile.riskLevel}</h3>
                                                         <p className="text-white/80">Overall Assessment</p>
                                                     </div>
-                                                    <div
-                                                        className="text-5xl font-bold">{application.riskProfile.riskScore}/100
+                                                    <div className="text-5xl font-bold">
+                                                        {application.riskProfile.riskScore ||
+                                                            (() => {
+                                                                const level = application.riskProfile.riskLevel?.toLowerCase();
+                                                                if (level === 'low') return '25';
+                                                                if (level === 'medium') return '55';
+                                                                if (level === 'high') return '85';
+                                                                return '50';
+                                                            })()
+                                                        }/100
                                                     </div>
                                                 </div>
                                                 <div className="w-full h-4 bg-white/20 rounded-full overflow-hidden">
                                                     <motion.div
                                                         initial={{width: 0}}
-                                                        animate={{width: `${application.riskProfile.riskScore}%`}}
+                                                        animate={{
+                                                            width: `${application.riskProfile.riskScore ||
+                                                            (() => {
+                                                                const level = application.riskProfile.riskLevel?.toLowerCase();
+                                                                if (level === 'low') return 25;
+                                                                if (level === 'medium') return 55;
+                                                                if (level === 'high') return 85;
+                                                                return 50;
+                                                            })()
+                                                            }%`
+                                                        }}
                                                         transition={{duration: 1.5, ease: "easeOut"}}
                                                         className="h-full bg-white shadow-lg"
                                                     />

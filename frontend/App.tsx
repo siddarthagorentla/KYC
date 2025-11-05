@@ -263,6 +263,12 @@ const App: React.FC = () => {
     }
   }, [extractedIdData, extractedAddressData, selfieVerificationResult, idImageBase64, addressImageBase64, selfieImageBase64, auditLog, email, phone, addToLog]);
 
+    const handleDataUpdate = useCallback((updatedIdData: DocumentData, updatedAddressData: DocumentData) => {
+        setExtractedIdData(updatedIdData);
+        setExtractedAddressData(updatedAddressData);
+        addToLog('User edited extracted data.');
+    }, [addToLog]);
+
     const goHome = () => {
         window.location.href = '/';
   };
@@ -471,7 +477,8 @@ const App: React.FC = () => {
                             {currentStep === 4 &&
                                 <ReviewStep idData={extractedIdData} addressData={extractedAddressData}
                                             selfieResult={selfieVerificationResult} onConfirm={handleConfirmAndAssess}
-                                            onRestart={resetState} isLoading={isLoading} onPrevious={handlePrevious}/>}
+                                            onRestart={resetState} isLoading={isLoading} onPrevious={handlePrevious}
+                                            onDataUpdate={handleDataUpdate}/>}
                             {currentStep === 5 &&
                                 <ResultStep
                                     result={kycResult}

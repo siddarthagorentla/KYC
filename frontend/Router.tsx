@@ -20,6 +20,7 @@ const Router: React.FC = () => {
         <BrowserRouter>
             <Routes>
                 <Route path="/" element={<LandingPage/>}/>
+                <Route path="/kyc" element={<App/>}/>
                 <Route path="/customer" element={<App/>}/>
                 <Route path="/admin/*" element={<Admin/>}/>
                 <Route path="/status/:applicationId" element={<StatusPage/>}/>

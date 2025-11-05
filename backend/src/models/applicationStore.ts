@@ -40,6 +40,21 @@ export interface Application {
     // Audit trail
     auditLog: string[];
 
+    // Contact information
+    contactInfo?: {
+        email?: string;
+        phone?: string;
+    };
+
+    // Fraud analysis
+    fraudAnalysis?: {
+        isFraudulent: boolean;
+        riskScore: number;
+        fraudIndicators: any[];
+        recommendations: string[];
+        requiresManualReview: boolean;
+    };
+
     // Manual review data (if applicable)
     manualReview?: {
         reviewedAt: string;

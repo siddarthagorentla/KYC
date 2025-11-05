@@ -1,5 +1,5 @@
 // ReviewStep
-import React from 'react';
+import React, {useState} from 'react';
 import {motion, AnimatePresence} from 'framer-motion';
 import { DocumentData, SelfieVerificationResult } from '../types';
 import CheckCircleIcon from './icons/CheckCircleIcon';
@@ -14,7 +14,104 @@ interface ReviewStepProps {
   onRestart: () => void;
   isLoading: boolean;
     onPrevious?: () => void;
+    onDataUpdate?: (idData: DocumentData, addressData: DocumentData) => void;
 }
+
+interface EditableDataRowProps {
+    label: string;
+    value?: string;
+    isHighlighted?: boolean;
+    onEdit?: (newValue: string) => void;
+    multiline?: boolean;
+}
+
+const EditableDataRow: React.FC<EditableDataRowProps> = ({label, value, isHighlighted, onEdit, multiline}) => {
+    const [isEditing, setIsEditing] = useState(false);
+    const [editValue, setEditValue] = useState(value || '');
+
+    const handleSave = () => {
+        if (onEdit) {
+            onEdit(editValue);
+        }
+        setIsEditing(false);
+    };
+
+    const handleCancel = () => {
+        setEditValue(value || '');
+        setIsEditing(false);
+    };
+
+    return (
+        <motion.div
+            initial={{opacity: 0, x: -10}}
+            animate={{opacity: 1, x: 0}}
+            className={`grid grid-cols-1 gap-1 sm:grid-cols-3 sm:gap-4 transition-all duration-300 ${
+                isHighlighted ? 'bg-gradient-to-r from-yellow-50 via-amber-50 to-yellow-50 dark:from-yellow-900/20 dark:via-amber-900/20 dark:to-yellow-900/20 rounded-lg p-3 border border-yellow-300 dark:border-yellow-700' : 'py-3'
+            }`}
+        >
+            <dt className={`text-xs font-bold ${isHighlighted ? 'text-yellow-900 dark:text-yellow-200 flex items-center gap-1.5' : 'text-gray-600 dark:text-gray-400'}`}>
+                {isHighlighted && (
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                              d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                    </svg>
+                )}
+                {label}
+            </dt>
+            <dd className={`text-xs sm:col-span-2 ${isHighlighted ? 'font-bold text-gray-900 dark:text-white' : 'text-gray-900 dark:text-gray-200 font-medium'}`}>
+                {isEditing && onEdit ? (
+                    <div className="flex flex-col gap-2">
+                        {multiline ? (
+                            <textarea
+                                value={editValue}
+                                onChange={(e) => setEditValue(e.target.value)}
+                                className="w-full px-3 py-2 text-sm border border-indigo-300 dark:border-indigo-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
+                                rows={3}
+                            />
+                        ) : (
+                            <input
+                                type="text"
+                                value={editValue}
+                                onChange={(e) => setEditValue(e.target.value)}
+                                className="w-full px-3 py-2 text-sm border border-indigo-300 dark:border-indigo-600 rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white"
+                            />
+                        )}
+                        <div className="flex gap-2">
+                            <button
+                                onClick={handleSave}
+                                className="px-3 py-1 bg-green-600 text-white text-xs rounded-lg hover:bg-green-700 transition-colors"
+                            >
+                                Save
+                            </button>
+                            <button
+                                onClick={handleCancel}
+                                className="px-3 py-1 bg-gray-500 text-white text-xs rounded-lg hover:bg-gray-600 transition-colors"
+                            >
+                                Cancel
+                            </button>
+                        </div>
+                    </div>
+                ) : (
+                    <div className="flex items-center justify-between group">
+                        <span>{value || 'Not extracted'}</span>
+                        {onEdit && (
+                            <button
+                                onClick={() => setIsEditing(true)}
+                                className="ml-2 px-2 py-1 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1"
+                            >
+                                <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                                          d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/>
+                                </svg>
+                                Edit
+                            </button>
+                        )}
+                    </div>
+                )}
+            </dd>
+        </motion.div>
+    );
+};
 
 interface DataRowProps {
     label: string;
@@ -50,10 +147,37 @@ const ReviewStep: React.FC<ReviewStepProps> = ({
                                                    onConfirm,
                                                    onRestart,
                                                    isLoading,
-                                                   onPrevious
+                                                   onPrevious,
+                                                   onDataUpdate
                                                }) => {
-  const name1 = idData?.fullName?.trim().toLowerCase();
-  const name2 = addressData?.fullName?.trim().toLowerCase();
+    // Create local editable copies of the data
+    const [editableIdData, setEditableIdData] = useState<DocumentData>(idData || {} as DocumentData);
+    const [editableAddressData, setEditableAddressData] = useState<DocumentData>(addressData || {} as DocumentData);
+
+    // Update editable data when props change
+    React.useEffect(() => {
+        if (idData) setEditableIdData(idData);
+        if (addressData) setEditableAddressData(addressData);
+    }, [idData, addressData]);
+
+    const handleIdDataEdit = (field: string, value: string) => {
+        const updated = {...editableIdData, [field]: value};
+        setEditableIdData(updated);
+        if (onDataUpdate) {
+            onDataUpdate(updated, editableAddressData);
+        }
+    };
+
+    const handleAddressDataEdit = (field: string, value: string) => {
+        const updated = {...editableAddressData, [field]: value};
+        setEditableAddressData(updated);
+        if (onDataUpdate) {
+            onDataUpdate(editableIdData, updated);
+        }
+    };
+
+    const name1 = editableIdData?.fullName?.trim().toLowerCase();
+    const name2 = editableAddressData?.fullName?.trim().toLowerCase();
   const namesMismatch = !!(name1 && name2 && name1 !== name2);
 
   return (
@@ -190,10 +314,14 @@ const ReviewStep: React.FC<ReviewStepProps> = ({
           </div>
             <div className="px-4 py-1">
                 <div className="divide-y divide-gray-200 dark:divide-gray-700">
-              <DataRow label="Full Name" value={idData?.fullName} isHighlighted={namesMismatch} />
-              <DataRow label="Date of Birth" value={idData?.dateOfBirth} />
-              <DataRow label="Document ID" value={idData?.documentId} />
-              <DataRow label="AI Validation" value={idData?.validationNotes} />
+                    <EditableDataRow label="Full Name" value={editableIdData?.fullName} isHighlighted={namesMismatch}
+                                     onEdit={(value) => handleIdDataEdit('fullName', value)}/>
+                    <EditableDataRow label="Date of Birth" value={editableIdData?.dateOfBirth}
+                                     onEdit={(value) => handleIdDataEdit('dateOfBirth', value)}/>
+                    <EditableDataRow label="Document ID" value={editableIdData?.documentId}
+                                     onEdit={(value) => handleIdDataEdit('documentId', value)}/>
+                    <EditableDataRow label="AI Validation" value={editableIdData?.validationNotes}
+                                     onEdit={(value) => handleIdDataEdit('validationNotes', value)}/>
             </div>
           </div>
         </motion.div>
@@ -272,9 +400,13 @@ const ReviewStep: React.FC<ReviewStepProps> = ({
           </div>
             <div className="px-4 py-1">
                 <div className="divide-y divide-gray-200 dark:divide-gray-700">
-              <DataRow label="Full Name" value={addressData?.fullName} isHighlighted={namesMismatch} />
-              <DataRow label="Address" value={addressData?.address} />
-              <DataRow label="AI Validation" value={addressData?.validationNotes} />
+                    <EditableDataRow label="Full Name" value={editableAddressData?.fullName}
+                                     isHighlighted={namesMismatch}
+                                     onEdit={(value) => handleAddressDataEdit('fullName', value)}/>
+                    <EditableDataRow label="Address" value={editableAddressData?.address} multiline
+                                     onEdit={(value) => handleAddressDataEdit('address', value)}/>
+                    <EditableDataRow label="AI Validation" value={editableAddressData?.validationNotes}
+                                     onEdit={(value) => handleAddressDataEdit('validationNotes', value)}/>
             </div>
           </div>
         </motion.div>

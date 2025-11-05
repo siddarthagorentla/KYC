@@ -11,6 +11,7 @@ import {
     createAdminUser
 } from './controllers/adminController.js';
 import {getAllAuditLogs, getApplicationAudit, getAuditStats, exportAuditLogs} from './controllers/auditController.js';
+import {getBiasAnalysis, exportBiasReport, getBiasReportByDateRange} from './controllers/biasController.js';
 import {authMiddleware} from './middleware/auth.js';
 import {testConnection} from './config/database.js';
 import {ApplicationRepository} from './repositories/applicationRepository.js';
@@ -84,6 +85,11 @@ app.get('/api/admin/audit/logs', authMiddleware, getAllAuditLogs);
 app.get('/api/admin/audit/applications/:id', authMiddleware, getApplicationAudit);
 app.get('/api/admin/audit/stats', authMiddleware, getAuditStats);
 app.get('/api/admin/audit/export', authMiddleware, exportAuditLogs);
+
+// Protected routes - Bias detection API endpoints (require authentication)
+app.get('/api/admin/bias/analysis', authMiddleware, getBiasAnalysis);
+app.get('/api/admin/bias/report/export', authMiddleware, exportBiasReport);
+app.get('/api/admin/bias/report/range', authMiddleware, getBiasReportByDateRange);
 
 // Start server and test database connection
 app.listen(PORT, async () => {

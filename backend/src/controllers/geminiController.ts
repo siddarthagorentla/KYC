@@ -14,6 +14,7 @@ import {
     logSystemError
 } from '../utils/auditHelper.js';
 import {notificationService} from '../services/notificationService.js';
+import {fraudDetectionService} from '../services/fraudDetectionService.js';
 
 // Initialize repository
 const appRepo = new ApplicationRepository();
@@ -44,6 +45,41 @@ const fileToGenerativePart = (file: Express.Multer.File): Part => {
     },
   };
 };
+
+/**
+ * Retry helper for Gemini API calls with exponential backoff
+ */
+async function retryWithBackoff<T>(
+    fn: () => Promise<T>,
+    maxRetries: number = 3,
+    initialDelay: number = 1000
+): Promise<T> {
+    let lastError: any;
+
+    for (let attempt = 0; attempt < maxRetries; attempt++) {
+        try {
+            return await fn();
+        } catch (error: any) {
+            lastError = error;
+
+            // Check if it's a 503 Service Unavailable error
+            if (error.status === 503 || error.statusText === 'Service Unavailable') {
+                const delay = initialDelay * Math.pow(2, attempt);
+                console.log(`⚠️  Gemini API overloaded (attempt ${attempt + 1}/${maxRetries}). Retrying in ${delay}ms...`);
+
+                if (attempt < maxRetries - 1) {
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                    continue;
+                }
+            }
+
+            // If not a 503 or last attempt, throw immediately
+            throw error;
+        }
+    }
+
+    throw lastError;
+}
 
 export const extractDocument = async (req: Request, res: Response) => {
     try {
@@ -99,9 +135,11 @@ export const extractDocument = async (req: Request, res: Response) => {
             };
         }
 
-        const result = await flashModel.generateContent({
-            contents: [{ role: 'user', parts: [imagePart, { text: promptText }] }],
-            generationConfig,
+        const result = await retryWithBackoff(async () => {
+            return flashModel.generateContent({
+                contents: [{role: 'user', parts: [imagePart, {text: promptText}]}],
+                generationConfig,
+            });
         });
         
         const data = JSON.parse(result.response.text());
@@ -146,15 +184,19 @@ export const verifySelfieWithAI = async (req: Request, res: Response) => {
             } as any,
         };
 
-        const result = await flashModel.generateContent({
-            contents: [{ role: 'user', parts: [
-                { text: "This is the ID document:" },
-                idImagePart,
-                { text: "This is the live selfie:" },
-                selfieImagePart,
-                { text: prompt },
-            ]}],
-            generationConfig
+        const result = await retryWithBackoff(async () => {
+            return flashModel.generateContent({
+                contents: [{
+                    role: 'user', parts: [
+                        {text: "This is the ID document:"},
+                        idImagePart,
+                        {text: "This is the live selfie:"},
+                        selfieImagePart,
+                        {text: prompt},
+                    ]
+                }],
+                generationConfig
+            });
         });
 
         const data = JSON.parse(result.response.text());
@@ -239,9 +281,11 @@ export const assessRiskWithAI = async (req: Request, res: Response) => {
             } as any,
         };
 
-        const result = await proModel.generateContent({
-            contents: [{ role: 'user', parts: [{ text: prompt }] }],
-            generationConfig
+        const result = await retryWithBackoff(async () => {
+            return proModel.generateContent({
+                contents: [{role: 'user', parts: [{text: prompt}]}],
+                generationConfig
+            });
         });
 
         const riskProfile = JSON.parse(result.response.text());
@@ -269,7 +313,11 @@ export const assessRiskWithAI = async (req: Request, res: Response) => {
             idImage: idImage || '',
             addressImage: addressImage || '',
             selfieImage: selfieImage || '',
-            auditLog: auditLog || []
+            auditLog: auditLog || [],
+            contactInfo: {
+                email: email,
+                phone: phone
+            }
         };
 
         // Save to in-memory store (always works)
@@ -284,6 +332,24 @@ export const assessRiskWithAI = async (req: Request, res: Response) => {
         } catch (dbError) {
             console.warn(`⚠️  Database save failed, using in-memory only:`, dbError);
             // Continue anyway - data is in memory
+        }
+
+        // Call the fraud detection service
+        try {
+            const fraudResult = await fraudDetectionService.analyzeFraud(application);
+            console.log(`🔍 Fraud detection - Risk Score: ${fraudResult.riskScore}/100, Fraudulent: ${fraudResult.isFraudulent}`);
+
+            // If high fraud risk detected, override status to pending_review
+            if (fraudResult.isFraudulent || fraudResult.requiresManualReview) {
+                status = 'pending_review';
+                application.status = status;
+                console.log(`⚠️  Fraud alert - Status overridden to pending_review`);
+            }
+
+            // Add fraud analysis to application
+            application.fraudAnalysis = fraudResult;
+        } catch (fraudError) {
+            console.error('Error in fraud detection:', fraudError);
         }
 
         // ============================================
@@ -370,7 +436,9 @@ export const handleChat = async (req: Request, res: Response) => {
 
         // Start a chat session with the history provided by the client to maintain context
         const chat = chatModel.startChat({ history: history || [] });
-        const result = await chat.sendMessage(message);
+        const result = await retryWithBackoff(async () => {
+            return chat.sendMessage(message);
+        });
 
         const response = result.response;
         const text = response.text();
