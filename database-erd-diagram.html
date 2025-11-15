@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KYC Database - Entity Relationship Diagram</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 30px;
+        }
+
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #7f8c8d;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+
+        .stats {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px 30px;
+            border-radius: 10px;
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .stat-card .number {
+            font-size: 2em;
+            font-weight: bold;
+        }
+
+        .stat-card .label {
+            font-size: 0.9em;
+            opacity: 0.9;
+        }
+
+        .diagram-container {
+            position: relative;
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 40px;
+            overflow-x: auto;
+            min-height: 1200px;
+        }
+
+        .table-box {
+            position: absolute;
+            background: white;
+            border: 3px solid #2c3e50;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            min-width: 280px;
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+
+        .table-box:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.2);
+            z-index: 10;
+        }
+
+        .table-header {
+            background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
+            color: white;
+            padding: 15px;
+            font-weight: bold;
+            font-size: 1.1em;
+            border-radius: 5px 5px 0 0;
+            text-align: center;
+        }
+
+        .table-fields {
+            padding: 0;
+        }
+
+        .field {
+            padding: 8px 15px;
+            border-bottom: 1px solid #ecf0f1;
+            font-size: 0.9em;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .field:last-child {
+            border-bottom: none;
+        }
+
+        .field.primary-key {
+            background: #fff3cd;
+            font-weight: bold;
+        }
+
+        .field.foreign-key {
+            background: #d1ecf1;
+            font-weight: 500;
+        }
+
+        .key-badge {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 0.75em;
+            font-weight: bold;
+        }
+
+        .pk-badge {
+            background: #ffc107;
+            color: #000;
+        }
+
+        .fk-badge {
+            background: #17a2b8;
+            color: white;
+        }
+
+        .connection-line {
+            position: absolute;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .legend {
+            margin-top: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            border: 2px solid #dee2e6;
+        }
+
+        .legend-title {
+            font-weight: bold;
+            font-size: 1.2em;
+            margin-bottom: 15px;
+            color: #2c3e50;
+        }
+
+        .legend-items {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .legend-symbol {
+            width: 30px;
+            height: 20px;
+            border: 2px solid #2c3e50;
+            border-radius: 3px;
+        }
+
+        .legend-pk {
+            background: #fff3cd;
+        }
+
+        .legend-fk {
+            background: #d1ecf1;
+        }
+
+        .legend-line {
+            width: 50px;
+            height: 3px;
+            background: #e74c3c;
+            position: relative;
+        }
+
+        .legend-line::after {
+            content: '▶';
+            position: absolute;
+            right: -8px;
+            top: -9px;
+            color: #e74c3c;
+        }
+
+        svg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .relationship-line {
+            stroke: #e74c3c;
+            stroke-width: 2.5;
+            fill: none;
+            marker-end: url(#arrowhead);
+        }
+
+        .relationship-label {
+            font-size: 12px;
+            fill: #e74c3c;
+            font-weight: bold;
+            background: white;
+            padding: 2px;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 15px;
+            }
+
+            h1 {
+                font-size: 1.8em;
+            }
+
+            .stats {
+                gap: 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>🗄️ KYC Database Schema - Entity Relationship Diagram</h1>
+    <p class="subtitle">Complete Database Architecture with All Relationships</p>
+
+    <div class="stats">
+        <div class="stat-card">
+            <div class="number">9</div>
+            <div class="label">Tables</div>
+        </div>
+        <div class="stat-card">
+            <div class="number">16</div>
+            <div class="label">Relationships</div>
+        </div>
+        <div class="stat-card">
+            <div class="number">12+</div>
+            <div class="label">Indexes</div>
+        </div>
+        <div class="stat-card">
+            <div class="number">2</div>
+            <div class="label">Views</div>
+        </div>
+    </div>
+
+    <div class="diagram-container" id="diagram">
+        <svg id="connections">
+            <defs>
+                <marker id="arrowhead" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto">
+                    <polygon points="0 0, 10 3, 0 6" fill="#e74c3c"/>
+                </marker>
+            </defs>
+        </svg>
+
+        <!-- USERS TABLE -->
+        <div class="table-box" style="left: 50px; top: 50px;" data-table="users">
+            <div class="table-header">👤 USERS</div>
+            <div class="table-fields">
+                <div class="field primary-key">
+                    <span class="key-badge pk-badge">PK</span>
+                    <span>id</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">UUID</span>
+                </div>
+                <div class="field">
+                    <span>email</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">VARCHAR(255)</span>
+                </div>
+                <div class="field">
+                    <span>full_name</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">VARCHAR(255)</span>
+                </div>
+                <div class="field">
+                    <span>phone</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">VARCHAR(50)</span>
+                </div>
+                <div class="field">
+                    <span>created_at</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">TIMESTAMP</span>
+                </div>
+                <div class="field">
+                    <span>updated_at</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">TIMESTAMP</span>
+                </div>
+                <div class="field">
+                    <span>is_active</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">BOOLEAN</span>
+                </div>
+                <div class="field">
+                    <span>last_login</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">TIMESTAMP</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- KYC_APPLICATIONS TABLE (CENTRAL HUB) -->
+        <div class="table-box" style="left: 600px; top: 50px;" data-table="kyc_applications">
+            <div class="table-header">📋 KYC_APPLICATIONS (Central Hub)</div>
+            <div class="table-fields">
+                <div class="field primary-key">
+                    <span class="key-badge pk-badge">PK</span>
+                    <span>id</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">UUID</span>
+                </div>
+                <div class="field foreign-key">
+                    <span class="key-badge fk-badge">FK</span>
+                    <span>user_id</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">UUID → users.id</span>
+                </div>
+                <div class="field">
+                    <span>application_number</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">VARCHAR(50)</span>
+                </div>
+                <div class="field">
+                    <span>status</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">VARCHAR(50)</span>
+                </div>
+                <div class="field">
+                    <span>risk_level</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">VARCHAR(20)</span>
+                </div>
+                <div class="field">
+                    <span>risk_score</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">INTEGER</span>
+                </div>
+                <div class="field">
+                    <span>submitted_at</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">TIMESTAMP</span>
+                </div>
+                <div class="field">
+                    <span>reviewed_at</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">TIMESTAMP</span>
+                </div>
+                <div class="field">
+                    <span>decision</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">VARCHAR(50)</span>
+                </div>
+                <div class="field">
+                    <span>requires_manual_review</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">BOOLEAN</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- DOCUMENTS TABLE -->
+        <div class="table-box" style="left: 1100px; top: 50px;" data-table="documents">
+            <div class="table-header">📄 DOCUMENTS</div>
+            <div class="table-fields">
+                <div class="field primary-key">
+                    <span class="key-badge pk-badge">PK</span>
+                    <span>id</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">UUID</span>
+                </div>
+                <div class="field foreign-key">
+                    <span class="key-badge fk-badge">FK</span>
+                    <span>application_id</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">UUID</span>
+                </div>
+                <div class="field">
+                    <span>document_type</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">VARCHAR(50)</span>
+                </div>
+                <div class="field">
+                    <span>file_name</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">VARCHAR(255)</span>
+                </div>
+                <div class="field">
+                    <span>file_size</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">INTEGER</span>
+                </div>
+                <div class="field">
+                    <span>mime_type</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">VARCHAR(100)</span>
+                </div>
+                <div class="field">
+                    <span>storage_path</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">TEXT</span>
+                </div>
+                <div class="field">
+                    <span>uploaded_at</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">TIMESTAMP</span>
+                </div>
+                <div class="field">
+                    <span>is_verified</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">BOOLEAN</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- EXTRACTED_DATA TABLE -->
+        <div class="table-box" style="left: 1100px; top: 420px;" data-table="extracted_data">
+            <div class="table-header">🔍 EXTRACTED_DATA</div>
+            <div class="table-fields">
+                <div class="field primary-key">
+                    <span class="key-badge pk-badge">PK</span>
+                    <span>id</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">UUID</span>
+                </div>
+                <div class="field foreign-key">
+                    <span class="key-badge fk-badge">FK</span>
+                    <span>document_id</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">UUID</span>
+                </div>
+                <div class="field foreign-key">
+                    <span class="key-badge fk-badge">FK</span>
+                    <span>application_id</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">UUID</span>
+                </div>
+                <div class="field">
+                    <span>full_name</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">VARCHAR(255)</span>
+                </div>
+                <div class="field">
+                    <span>date_of_birth</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">DATE</span>
+                </div>
+                <div class="field">
+                    <span>document_number</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">VARCHAR(100)</span>
+                </div>
+                <div class="field">
+                    <span>nationality</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">VARCHAR(100)</span>
+                </div>
+                <div class="field">
+                    <span>address</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">TEXT</span>
+                </div>
+                <div class="field">
+                    <span>is_valid</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">BOOLEAN</span>
+                </div>
+                <div class="field">
+                    <span>confidence_score</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">DECIMAL</span>
+                </div>
+                <div class="field">
+                    <span>raw_data</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">JSONB</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- SELFIE_VERIFICATIONS TABLE -->
+        <div class="table-box" style="left: 600px; top: 420px;" data-table="selfie_verifications">
+            <div class="table-header">🤳 SELFIE_VERIFICATIONS</div>
+            <div class="table-fields">
+                <div class="field primary-key">
+                    <span class="key-badge pk-badge">PK</span>
+                    <span>id</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">UUID</span>
+                </div>
+                <div class="field foreign-key">
+                    <span class="key-badge fk-badge">FK</span>
+                    <span>application_id</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">UUID</span>
+                </div>
+                <div class="field foreign-key">
+                    <span class="key-badge fk-badge">FK</span>
+                    <span>selfie_document_id</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">UUID</span>
+                </div>
+                <div class="field foreign-key">
+                    <span class="key-badge fk-badge">FK</span>
+                    <span>id_document_id</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">UUID</span>
+                </div>
+                <div class="field">
+                    <span>is_match</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">BOOLEAN</span>
+                </div>
+                <div class="field">
+                    <span>confidence_level</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">VARCHAR(20)</span>
+                </div>
+                <div class="field">
+                    <span>match_score</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">DECIMAL</span>
+                </div>
+                <div class="field">
+                    <span>liveness_check</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">BOOLEAN</span>
+                </div>
+                <div class="field">
+                    <span>verified_at</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">TIMESTAMP</span>
+                </div>
+                <div class="field">
+                    <span>raw_results</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">JSONB</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- RISK_ASSESSMENTS TABLE -->
+        <div class="table-box" style="left: 600px; top: 820px;" data-table="risk_assessments">
+            <div class="table-header">⚠️ RISK_ASSESSMENTS</div>
+            <div class="table-fields">
+                <div class="field primary-key">
+                    <span class="key-badge pk-badge">PK</span>
+                    <span>id</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">UUID</span>
+                </div>
+                <div class="field foreign-key">
+                    <span class="key-badge fk-badge">FK</span>
+                    <span>application_id</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">UUID</span>
+                </div>
+                <div class="field">
+                    <span>overall_risk_score</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">INTEGER</span>
+                </div>
+                <div class="field">
+                    <span>risk_level</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">VARCHAR(20)</span>
+                </div>
+                <div class="field">
+                    <span>document_authenticity_score</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">INTEGER</span>
+                </div>
+                <div class="field">
+                    <span>face_match_score</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">INTEGER</span>
+                </div>
+                <div class="field">
+                    <span>recommendation</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">VARCHAR(50)</span>
+                </div>
+                <div class="field">
+                    <span>risk_factors</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">TEXT[]</span>
+                </div>
+                <div class="field">
+                    <span>assessed_at</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">TIMESTAMP</span>
+                </div>
+                <div class="field">
+                    <span>raw_assessment</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">JSONB</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- AUDIT_LOGS TABLE -->
+        <div class="table-box" style="left: 1100px; top: 820px;" data-table="audit_logs">
+            <div class="table-header">📜 AUDIT_LOGS</div>
+            <div class="table-fields">
+                <div class="field primary-key">
+                    <span class="key-badge pk-badge">PK</span>
+                    <span>id</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">UUID</span>
+                </div>
+                <div class="field foreign-key">
+                    <span class="key-badge fk-badge">FK</span>
+                    <span>application_id</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">UUID</span>
+                </div>
+                <div class="field foreign-key">
+                    <span class="key-badge fk-badge">FK</span>
+                    <span>user_id</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">UUID</span>
+                </div>
+                <div class="field">
+                    <span>event_type</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">VARCHAR(100)</span>
+                </div>
+                <div class="field">
+                    <span>event_description</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">TEXT</span>
+                </div>
+                <div class="field">
+                    <span>event_category</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">VARCHAR(50)</span>
+                </div>
+                <div class="field">
+                    <span>actor_type</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">VARCHAR(50)</span>
+                </div>
+                <div class="field">
+                    <span>actor_ip</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">VARCHAR(45)</span>
+                </div>
+                <div class="field">
+                    <span>metadata</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">JSONB</span>
+                </div>
+                <div class="field">
+                    <span>created_at</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">TIMESTAMP</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- ADMIN_USERS TABLE -->
+        <div class="table-box" style="left: 50px; top: 420px;" data-table="admin_users">
+            <div class="table-header">👨‍💼 ADMIN_USERS</div>
+            <div class="table-fields">
+                <div class="field primary-key">
+                    <span class="key-badge pk-badge">PK</span>
+                    <span>id</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">UUID</span>
+                </div>
+                <div class="field">
+                    <span>username</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">VARCHAR(100)</span>
+                </div>
+                <div class="field">
+                    <span>password_hash</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">VARCHAR(255)</span>
+                </div>
+                <div class="field">
+                    <span>email</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">VARCHAR(255)</span>
+                </div>
+                <div class="field">
+                    <span>full_name</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">VARCHAR(255)</span>
+                </div>
+                <div class="field">
+                    <span>role</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">VARCHAR(50)</span>
+                </div>
+                <div class="field">
+                    <span>permissions</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">JSONB</span>
+                </div>
+                <div class="field">
+                    <span>two_factor_secret</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">VARCHAR(255)</span>
+                </div>
+                <div class="field">
+                    <span>last_login</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">TIMESTAMP</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- APPLICATION_NOTES TABLE -->
+        <div class="table-box" style="left: 50px; top: 820px;" data-table="application_notes">
+            <div class="table-header">📝 APPLICATION_NOTES</div>
+            <div class="table-fields">
+                <div class="field primary-key">
+                    <span class="key-badge pk-badge">PK</span>
+                    <span>id</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">UUID</span>
+                </div>
+                <div class="field foreign-key">
+                    <span class="key-badge fk-badge">FK</span>
+                    <span>application_id</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">UUID</span>
+                </div>
+                <div class="field foreign-key">
+                    <span class="key-badge fk-badge">FK</span>
+                    <span>admin_user_id</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">UUID</span>
+                </div>
+                <div class="field">
+                    <span>note_type</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">VARCHAR(50)</span>
+                </div>
+                <div class="field">
+                    <span>note_text</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">TEXT</span>
+                </div>
+                <div class="field">
+                    <span>is_internal</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">BOOLEAN</span>
+                </div>
+                <div class="field">
+                    <span>created_at</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">TIMESTAMP</span>
+                </div>
+                <div class="field">
+                    <span>updated_at</span>
+                    <span style="margin-left: auto; color: #7f8c8d;">TIMESTAMP</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="legend">
+        <div class="legend-title">📖 Legend & Relationships</div>
+        <div class="legend-items">
+            <div class="legend-item">
+                <div class="legend-symbol legend-pk"></div>
+                <span><strong>Primary Key (PK)</strong> - Unique identifier</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-symbol legend-fk"></div>
+                <span><strong>Foreign Key (FK)</strong> - References another table</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-line"></div>
+                <span><strong>Relationship</strong> - Foreign key connection</span>
+            </div>
+        </div>
+        <br>
+        <div style="margin-top: 15px; padding: 15px; background: white; border-radius: 5px;">
+            <h3 style="margin-bottom: 10px; color: #2c3e50;">🔗 Key Relationships:</h3>
+            <ul style="line-height: 1.8; color: #555;">
+                <li><strong>users (1:N) kyc_applications</strong> - One user can submit multiple applications</li>
+                <li><strong>kyc_applications (1:N) documents</strong> - Each application has multiple documents (ID,
+                    selfie, address proof)
+                </li>
+                <li><strong>kyc_applications (1:1) extracted_data</strong> - One OCR extraction per application</li>
+                <li><strong>kyc_applications (1:1) selfie_verifications</strong> - One face match result per application
+                </li>
+                <li><strong>kyc_applications (1:1) risk_assessments</strong> - One risk analysis per application</li>
+                <li><strong>kyc_applications (1:N) audit_logs</strong> - Multiple audit events per application</li>
+                <li><strong>documents (1:1) extracted_data</strong> - OCR data comes from a specific document</li>
+                <li><strong>documents (1:N) selfie_verifications</strong> - Selfie verification uses 2 documents (selfie
+                    + ID)
+                </li>
+                <li><strong>admin_users (1:N) application_notes</strong> - Admins write multiple review notes</li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Draw connection lines between tables
+    const svg = document.getElementById('connections');
+    const diagram = document.getElementById('diagram');
+
+    // Define relationships
+    const relationships = [
+        // From users to kyc_applications
+        {from: 'users', to: 'kyc_applications', label: '1:N'},
+
+        // From kyc_applications to all related tables
+        {from: 'kyc_applications', to: 'documents', label: '1:N'},
+        {from: 'kyc_applications', to: 'extracted_data', label: '1:1'},
+        {from: 'kyc_applications', to: 'selfie_verifications', label: '1:1'},
+        {from: 'kyc_applications', to: 'risk_assessments', label: '1:1'},
+        {from: 'kyc_applications', to: 'audit_logs', label: '1:N'},
+        {from: 'kyc_applications', to: 'application_notes', label: '1:N'},
+
+        // From documents
+        {from: 'documents', to: 'extracted_data', label: '1:1'},
+        {from: 'documents', to: 'selfie_verifications', label: '1:N'},
+
+        // From admin_users
+        {from: 'admin_users', to: 'application_notes', label: '1:N'},
+
+        // From users to audit_logs
+        {from: 'users', to: 'audit_logs', label: '1:N'}
+    ];
+
+    function drawConnections() {
+        svg.innerHTML = '<defs><marker id="arrowhead" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto"><polygon points="0 0, 10 3, 0 6" fill="#e74c3c" /></marker></defs>';
+
+        relationships.forEach(rel => {
+            const fromEl = document.querySelector(`[data-table="${rel.from}"]`);
+            const toEl = document.querySelector(`[data-table="${rel.to}"]`);
+
+            if (fromEl && toEl) {
+                const fromRect = fromEl.getBoundingClientRect();
+                const toRect = toEl.getBoundingClientRect();
+                const diagramRect = diagram.getBoundingClientRect();
+
+                // Calculate positions relative to diagram
+                const fromX = fromRect.left + fromRect.width / 2 - diagramRect.left + diagram.scrollLeft;
+                const fromY = fromRect.bottom - diagramRect.top + diagram.scrollTop;
+                const toX = toRect.left + toRect.width / 2 - diagramRect.left + diagram.scrollLeft;
+                const toY = toRect.top - diagramRect.top + diagram.scrollTop;
+
+                // Create curved path
+                const midY = (fromY + toY) / 2;
+                const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                path.setAttribute('d', `M ${fromX} ${fromY} Q ${fromX} ${midY}, ${(fromX + toX) / 2} ${midY} T ${toX} ${toY}`);
+                path.setAttribute('class', 'relationship-line');
+                svg.appendChild(path);
+
+                // Add label
+                const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                text.setAttribute('x', (fromX + toX) / 2);
+                text.setAttribute('y', midY - 5);
+                text.setAttribute('class', 'relationship-label');
+                text.setAttribute('text-anchor', 'middle');
+                text.textContent = rel.label;
+                svg.appendChild(text);
+            }
+        });
+    }
+
+    // Draw connections on load
+    setTimeout(drawConnections, 100);
+
+    // Redraw on window resize
+    window.addEventListener('resize', drawConnections);
+</script>
+</body>
+</html>
