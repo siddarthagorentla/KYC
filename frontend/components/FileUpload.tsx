@@ -2,7 +2,7 @@ import React, {useState, useCallback, useEffect, useRef} from 'react';
 import {motion, AnimatePresence} from 'framer-motion';
 import ArrowUpTrayIcon from './icons/ArrowUpTrayIcon';
 import Spinner from './Spinner';
-import {Upload, X, FileText, CheckCircle} from 'lucide-react';
+import {Upload, X, FileText, CheckCircle, File} from 'lucide-react';
 
 interface FileUploadProps {
   onFileSelect: (file: File) => void;
@@ -12,7 +12,7 @@ interface FileUploadProps {
 }
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
-const ACCEPTED_FILE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+const ACCEPTED_FILE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'application/pdf'];
 const loadingMessages = [
     "Securely uploading document...",
     "Analyzing image quality...",
@@ -23,8 +23,11 @@ const loadingMessages = [
 const FileUpload: React.FC<FileUploadProps> = ({ onFileSelect, title, description, isLoading }) => {
   const [preview, setPreview] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
+    const [fileType, setFileType] = useState<string | null>(null);
   const [loadingMessageIndex, setLoadingMessageIndex] = useState(0);
     const [fileError, setFileError] = useState<string | null>(null);
+    const [isRetryable, setIsRetryable] = useState<boolean>(false);
+    const [lastFile, setLastFile] = useState<File | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -38,10 +41,11 @@ const FileUpload: React.FC<FileUploadProps> = ({ onFileSelect, title, descriptio
 
   const handleNewFileSelection = (file: File | null) => {
       setFileError(null);
+      setIsRetryable(false);
 
       if (file && !isLoading) {
       if (!ACCEPTED_FILE_TYPES.includes(file.type)) {
-        setFileError('Invalid file type. Please upload a PNG, JPG, or WEBP image.');
+          setFileError('Invalid file type. Please upload a PNG, JPG, WEBP image or PDF file.');
           return;
       }
       if (file.size > MAX_FILE_SIZE) {
@@ -49,13 +53,23 @@ const FileUpload: React.FC<FileUploadProps> = ({ onFileSelect, title, descriptio
           return;
       }
 
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setPreview(reader.result as string);
-        setFileName(file.name);
-      };
-      reader.readAsDataURL(file);
-        onFileSelect(file);
+          setFileType(file.type);
+          setFileName(file.name);
+          setLastFile(file);
+
+          // Handle image preview
+          if (file.type.startsWith('image/')) {
+              const reader = new FileReader();
+              reader.onloadend = () => {
+                  setPreview(reader.result as string);
+              };
+              reader.readAsDataURL(file);
+          } else if (file.type === 'application/pdf') {
+              // For PDF, we'll show a PDF icon instead of preview
+              setPreview('pdf');
+          }
+
+          onFileSelect(file);
     }
   };
 
@@ -88,10 +102,19 @@ const FileUpload: React.FC<FileUploadProps> = ({ onFileSelect, title, descriptio
 
     const handleRemove = () => {
         setPreview(null);
+        setFileType(null);
+        setFileName(null);
+        setIsRetryable(false);
     if (fileInputRef.current) {
         fileInputRef.current.value = '';
     }
   };
+
+    const handleRetry = () => {
+        if (lastFile) {
+            handleNewFileSelection(lastFile);
+        }
+    };
 
     const formatFileSize = (bytes: number): string => {
         if (bytes < 1024) return bytes + ' B';
@@ -108,6 +131,15 @@ const FileUpload: React.FC<FileUploadProps> = ({ onFileSelect, title, descriptio
             <div
                 className="mt-4 p-3 text-sm font-medium text-red-800 bg-red-100 dark:bg-red-900/30 dark:text-red-300 rounded-md text-center">
                 {fileError}
+                {isRetryable && (
+                    <button
+                        type="button"
+                        onClick={handleRetry}
+                        className="ml-2 text-blue-600 hover:text-blue-900"
+                    >
+                        Retry
+                    </button>
+                )}
             </div>
         )}
 
@@ -151,7 +183,7 @@ const FileUpload: React.FC<FileUploadProps> = ({ onFileSelect, title, descriptio
                             {isLoading ? 'Uploading...' : 'Click to upload or drag and drop'}
                         </p>
                         <p className="text-sm text-gray-500">
-                            PNG, JPG, WEBP up to 10MB
+                            PNG, JPG, WEBP, PDF up to 10MB
                         </p>
             </div>
 
@@ -182,13 +214,23 @@ const FileUpload: React.FC<FileUploadProps> = ({ onFileSelect, title, descriptio
                 <div className="flex items-center gap-4">
                     {/* File Preview/Icon */}
                     <div className="flex-shrink-0">
-                        <motion.img
-                            initial={{scale: 0.8}}
-                            animate={{scale: 1}}
-                            src={preview}
-                            alt="Preview"
-                            className="w-20 h-20 object-cover rounded-xl border-2 border-purple-200 shadow-md"
-                        />
+                        {preview === 'pdf' ? (
+                            <motion.div
+                                initial={{scale: 0.8}}
+                                animate={{scale: 1}}
+                                className="w-20 h-20 bg-gradient-to-br from-red-500 to-pink-600 rounded-xl border-2 border-red-300 shadow-md flex items-center justify-center"
+                            >
+                                <File className="w-10 h-10 text-white"/>
+                            </motion.div>
+                        ) : (
+                            <motion.img
+                                initial={{scale: 0.8}}
+                                animate={{scale: 1}}
+                                src={preview}
+                                alt="Preview"
+                                className="w-20 h-20 object-cover rounded-xl border-2 border-purple-200 shadow-md"
+                            />
+                        )}
                     </div>
 
                     {/* File Info */}
@@ -198,7 +240,10 @@ const FileUpload: React.FC<FileUploadProps> = ({ onFileSelect, title, descriptio
                             <p className="text-sm font-semibold text-gray-800 truncate">
                                 {fileName}
                             </p>
-                </div>
+                        </div>
+                        <p className="text-xs text-gray-500">
+                            {fileType === 'application/pdf' ? 'PDF Document' : 'Image File'}
+                        </p>
               </div>
 
                 {/* Remove Button */}

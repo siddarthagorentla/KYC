@@ -3,6 +3,7 @@
 import sgMail from '@sendgrid/mail';
 import twilio from 'twilio';
 import nodemailer from 'nodemailer';
+import {toIST} from '../utils/dateHelper.js';
 
 // Initialize SendGrid
 const SENDGRID_API_KEY = process.env.SENDGRID_API_KEY || '';
@@ -36,6 +37,11 @@ let twilioClient: any = null;
 if (TWILIO_ACCOUNT_SID && TWILIO_AUTH_TOKEN) {
     twilioClient = twilio(TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN);
 }
+
+// Track SMS quota status to avoid repeated API calls when quota is exceeded
+let smsQuotaExceeded = false;
+let quotaExceededTimestamp: number | null = null;
+const QUOTA_RESET_CHECK_INTERVAL = 3600000; // Check if quota is reset after 1 hour
 
 // From email for SendGrid or Gmail
 const FROM_EMAIL = process.env.FROM_EMAIL || GMAIL_USER || 'kyc@securebank.com';
@@ -75,7 +81,7 @@ const emailTemplates = {
                         <div class="info-box">
                             <strong>Application Details:</strong><br>
                             Application ID: <strong>${data.applicationId}</strong><br>
-                            Submitted: ${new Date(data.submittedAt).toLocaleString()}<br>
+                            Submitted: ${toIST(data.submittedAt)}<br>
                             Status: <strong>Processing</strong>
                         </div>
                         
@@ -112,7 +118,7 @@ const emailTemplates = {
 Thank you for submitting your KYC application.
 
 Application ID: ${data.applicationId}
-Submitted: ${new Date(data.submittedAt).toLocaleString()}
+Submitted: ${toIST(data.submittedAt)}
 Status: Processing
 
 What happens next?
@@ -162,7 +168,7 @@ SecureBank KYC Team`
                         <p><strong>Application Details:</strong></p>
                         <ul>
                             <li>Application ID: ${data.applicationId}</li>
-                            <li>Approved on: ${new Date().toLocaleString()}</li>
+                            <li>Approved on: ${toIST(data.submittedAt || new Date().toISOString())}</li>
                             <li>Risk Level: ${data.riskLevel || 'Low'}</li>
                         </ul>
                         
@@ -196,7 +202,7 @@ SecureBank KYC Team`
 🎉 CONGRATULATIONS! Your KYC application has been APPROVED.
 
 Application ID: ${data.applicationId}
-Approved on: ${new Date().toLocaleString()}
+Approved on: ${toIST(data.submittedAt || new Date().toISOString())}
 Risk Level: ${data.riskLevel || 'Low'}
 
 Next Steps:
@@ -329,6 +335,7 @@ SecureBank KYC Team`
                         <div class="info-box">
                             <strong>📋 Your application requires manual review</strong><br>
                             <p style="margin: 10px 0 0 0;">Our compliance team is carefully reviewing your documents to ensure everything meets our standards.</p>
+                            ${data.reason ? `<p style="margin: 10px 0 0 0;"><strong>Reason:</strong> ${data.reason}</p>` : ''}
                         </div>
                         
                         <p>Your KYC application has been flagged for manual review by our compliance team. This is a standard procedure for certain applications and doesn't mean there's an issue.</p>
@@ -343,9 +350,10 @@ SecureBank KYC Team`
                         
                         <p><strong>Application Details:</strong></p>
                         <ul>
-                            <li>Application ID: ${data.applicationId}</li>
-                            <li>Status: Pending Manual Review</li>
-                            <li>Expected completion: Within 2 business days</li>
+                            <li>Application ID: <strong>${data.applicationId}</strong></li>
+                            <li>Submitted: <strong>${toIST(data.submittedAt)}</strong></li>
+                            <li>Status: <strong>Pending Manual Review</strong></li>
+                            <li>Expected completion: <strong>Within 2 business days</strong></li>
                         </ul>
                         
                         <div style="text-align: center;">
@@ -371,8 +379,9 @@ SecureBank KYC Team`
 Your KYC application requires manual review by our compliance team.
 
 Application ID: ${data.applicationId}
+Submitted: ${toIST(data.submittedAt)}
 Status: Pending Manual Review
-Expected completion: Within 2 business days
+${data.reason ? `Reason: ${data.reason}\n` : ''}Expected completion: Within 2 business days
 
 What this means:
 - A human expert is reviewing your documents
@@ -579,6 +588,11 @@ export class NotificationService {
                 return true; // Simulate success when Twilio not configured
             }
 
+            if (smsQuotaExceeded) {
+                console.log('⏸️  SMS quota exceeded - skipping SMS to:', to);
+                return false;
+            }
+
             const message = smsTemplates[template](data);
 
             await twilioClient.messages.create({
@@ -589,8 +603,20 @@ export class NotificationService {
 
             console.log(`✅ SMS sent successfully to ${to} (Template: ${template})`);
             return true;
-        } catch (error) {
-            console.error('❌ SMS sending failed:', error);
+        } catch (error: any) {
+            // Check for Twilio quota exceeded error (code 63038 or 20429)
+            if (error?.code === 63038 || error?.code === 20429 || error?.status === 429) {
+                if (!smsQuotaExceeded) {
+                    console.log('⚠️  Twilio SMS quota limit reached (50 messages/day for trial accounts)');
+                    console.log('💡 Tip: Upgrade your Twilio account or use email notifications only');
+                    smsQuotaExceeded = true;
+                    quotaExceededTimestamp = Date.now();
+                }
+                return false;
+            }
+
+            // Log other errors
+            console.error(`❌ SMS sending failed to ${to}:`, error?.message || error);
             return false;
         }
     }
@@ -625,11 +651,14 @@ export class NotificationService {
     /**
      * Send application submitted notification
      */
-    async notifyApplicationSubmitted(applicationId: string, name: string, email: string, phone?: string) {
+    /**
+     * Send application submitted notification
+     */
+    async notifyApplicationSubmitted(applicationId: string, name: string, email: string, phone?: string, submittedAt?: string) {
         const data = {
             applicationId,
             name,
-            submittedAt: new Date().toISOString()
+            submittedAt: submittedAt || new Date().toISOString()
         };
 
         return await this.sendNotification(email, phone || null, 'applicationSubmitted', data);
@@ -638,11 +667,12 @@ export class NotificationService {
     /**
      * Send application approved notification
      */
-    async notifyApplicationApproved(applicationId: string, name: string, email: string, phone?: string, riskLevel?: string) {
+    async notifyApplicationApproved(applicationId: string, name: string, email: string, phone?: string, riskLevel?: string, submittedAt?: string) {
         const data = {
             applicationId,
             name,
-            riskLevel
+            riskLevel,
+            submittedAt: submittedAt || new Date().toISOString()
         };
 
         return await this.sendNotification(email, phone || null, 'applicationApproved', data);
@@ -651,11 +681,12 @@ export class NotificationService {
     /**
      * Send application rejected notification
      */
-    async notifyApplicationRejected(applicationId: string, name: string, email: string, phone?: string, reason?: string) {
+    async notifyApplicationRejected(applicationId: string, name: string, email: string, phone?: string, reason?: string, submittedAt?: string) {
         const data = {
             applicationId,
             name,
-            reason
+            reason,
+            submittedAt: submittedAt || new Date().toISOString()
         };
 
         return await this.sendNotification(email, phone || null, 'applicationRejected', data);
@@ -664,10 +695,12 @@ export class NotificationService {
     /**
      * Send application pending review notification
      */
-    async notifyApplicationPendingReview(applicationId: string, name: string, email: string, phone?: string) {
+    async notifyApplicationPendingReview(applicationId: string, name: string, email: string, phone?: string, reason?: string, submittedAt?: string) {
         const data = {
             applicationId,
-            name
+            name,
+            reason: reason || 'Standard compliance review',
+            submittedAt: submittedAt || new Date().toISOString()
         };
 
         return await this.sendNotification(email, phone || null, 'applicationPendingReview', data);
@@ -695,3 +728,12 @@ export class NotificationService {
 
 // Export singleton instance
 export const notificationService = new NotificationService();
+
+// Periodically check if quota is reset
+setInterval(() => {
+    if (smsQuotaExceeded && quotaExceededTimestamp && Date.now() - quotaExceededTimestamp > QUOTA_RESET_CHECK_INTERVAL) {
+        console.log('📱 [SMS] Quota reset check: Quota has been reset. Will resume sending SMS notifications.');
+        smsQuotaExceeded = false;
+        quotaExceededTimestamp = null;
+    }
+}, 60000); // Check every minute

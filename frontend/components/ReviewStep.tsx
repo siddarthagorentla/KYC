@@ -4,7 +4,6 @@ import {motion, AnimatePresence} from 'framer-motion';
 import { DocumentData, SelfieVerificationResult } from '../types';
 import CheckCircleIcon from './icons/CheckCircleIcon';
 import ExclamationTriangleIcon from './icons/ExclamationTriangleIcon';
-import Spinner from './Spinner';
 
 interface ReviewStepProps {
   idData: DocumentData | null;
@@ -320,8 +319,7 @@ const ReviewStep: React.FC<ReviewStepProps> = ({
                                      onEdit={(value) => handleIdDataEdit('dateOfBirth', value)}/>
                     <EditableDataRow label="Document ID" value={editableIdData?.documentId}
                                      onEdit={(value) => handleIdDataEdit('documentId', value)}/>
-                    <EditableDataRow label="AI Validation" value={editableIdData?.validationNotes}
-                                     onEdit={(value) => handleIdDataEdit('validationNotes', value)}/>
+                    <DataRow label="AI Validation" value={editableIdData?.validationNotes}/>
             </div>
           </div>
         </motion.div>
@@ -405,8 +403,7 @@ const ReviewStep: React.FC<ReviewStepProps> = ({
                                      onEdit={(value) => handleAddressDataEdit('fullName', value)}/>
                     <EditableDataRow label="Address" value={editableAddressData?.address} multiline
                                      onEdit={(value) => handleAddressDataEdit('address', value)}/>
-                    <EditableDataRow label="AI Validation" value={editableAddressData?.validationNotes}
-                                     onEdit={(value) => handleAddressDataEdit('validationNotes', value)}/>
+                    <DataRow label="AI Validation" value={editableAddressData?.validationNotes}/>
             </div>
           </div>
         </motion.div>
@@ -473,12 +470,8 @@ const ReviewStep: React.FC<ReviewStepProps> = ({
                 className="relative flex items-center justify-center gap-2 px-6 py-2.5 text-white font-bold text-base">
                 {isLoading ? (
                     <>
-                        <motion.div
-                            animate={{rotate: 360}}
-                            transition={{duration: 1, repeat: Infinity, ease: "linear"}}
-                        >
-                            <Spinner/>
-                        </motion.div>
+                        <div
+                            className="animate-spin h-5 w-5 border-3 border-white border-t-transparent rounded-full"></div>
                         Assessing Risk...
                     </>
                 ) : (

@@ -11,10 +11,35 @@ interface ContactInfoStepProps {
 const ContactInfoStep: React.FC<ContactInfoStepProps> = ({onSubmit, isLoading = false}) => {
     const [email, setEmail] = useState('');
     const [phone, setPhone] = useState('');
+    const [countryCode, setCountryCode] = useState('+91'); // Default to India
     const [emailError, setEmailError] = useState('');
     const [phoneError, setPhoneError] = useState('');
     const [emailFocused, setEmailFocused] = useState(false);
     const [phoneFocused, setPhoneFocused] = useState(false);
+
+    // Popular country codes
+    const countryCodes = [
+        {code: '+91', name: 'India', flag: '🇮🇳'},
+        {code: '+1', name: 'USA/Canada', flag: '🇺🇸'},
+        {code: '+44', name: 'UK', flag: '🇬🇧'},
+        {code: '+61', name: 'Australia', flag: '🇦🇺'},
+        {code: '+81', name: 'Japan', flag: '🇯🇵'},
+        {code: '+86', name: 'China', flag: '🇨🇳'},
+        {code: '+49', name: 'Germany', flag: '🇩🇪'},
+        {code: '+33', name: 'France', flag: '🇫🇷'},
+        {code: '+971', name: 'UAE', flag: '🇦🇪'},
+        {code: '+65', name: 'Singapore', flag: '🇸🇬'},
+        {code: '+60', name: 'Malaysia', flag: '🇲🇾'},
+        {code: '+63', name: 'Philippines', flag: '🇵🇭'},
+        {code: '+880', name: 'Bangladesh', flag: '🇧🇩'},
+        {code: '+92', name: 'Pakistan', flag: '🇵🇰'},
+        {code: '+94', name: 'Sri Lanka', flag: '🇱🇰'},
+        {code: '+977', name: 'Nepal', flag: '🇳🇵'},
+        {code: '+27', name: 'South Africa', flag: '🇿🇦'},
+        {code: '+234', name: 'Nigeria', flag: '🇳🇬'},
+        {code: '+55', name: 'Brazil', flag: '🇧🇷'},
+        {code: '+52', name: 'Mexico', flag: '🇲🇽'},
+    ];
 
     const validateEmail = (email: string): boolean => {
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -22,8 +47,11 @@ const ContactInfoStep: React.FC<ContactInfoStepProps> = ({onSubmit, isLoading = 
     };
 
     const validatePhone = (phone: string): boolean => {
-        const phoneRegex = /^[\+]?[(]?[0-9]{1,4}[)]?[-\s\.]?[(]?[0-9]{1,4}[)]?[-\s\.]?[0-9]{1,9}$/;
-        return phone.length >= 10 && phoneRegex.test(phone);
+        // Remove any spaces, dashes, or parentheses
+        const cleanPhone = phone.replace(/[\s\-\(\)]/g, '');
+        // Check if it's a valid phone number (6-15 digits)
+        const phoneRegex = /^[0-9]{6,15}$/;
+        return phoneRegex.test(cleanPhone);
     };
 
     const handleSubmit = (e: React.FormEvent) => {
@@ -41,12 +69,18 @@ const ContactInfoStep: React.FC<ContactInfoStepProps> = ({onSubmit, isLoading = 
             return;
         }
 
-        if (phone.trim() && !validatePhone(phone)) {
-            setPhoneError('Please enter a valid phone number');
+        if (!phone.trim()) {
+            setPhoneError('Phone number is required');
+            return;
+        }
+        if (!validatePhone(phone)) {
+            setPhoneError('Please enter a valid phone number (6-15 digits)');
             return;
         }
 
-        onSubmit(email, phone.trim() || '');
+        // Combine country code with phone number
+        const fullPhoneNumber = countryCode + phone.replace(/[\s\-\(\)]/g, '');
+        onSubmit(email, fullPhoneNumber);
     };
 
     return (
@@ -237,12 +271,11 @@ const ContactInfoStep: React.FC<ContactInfoStepProps> = ({onSubmit, isLoading = 
                             <span className="text-xs font-bold text-purple-600 dark:text-purple-400">2</span>
                         </span>
                         Phone Number
-                        <span
-                            className="px-1.5 py-0.5 text-xs font-semibold text-gray-500 bg-gray-100 dark:bg-gray-800 rounded-full">Optional</span>
+                        <span className="text-red-500">*</span>
                     </label>
 
                     <motion.div
-                        className="relative group"
+                        className="relative group flex gap-2"
                         animate={{
                             scale: phoneFocused ? 1.01 : 1,
                         }}
@@ -253,9 +286,41 @@ const ContactInfoStep: React.FC<ContactInfoStepProps> = ({onSubmit, isLoading = 
                                 phoneFocused ? 'opacity-20' : ''
                             }`}/>
 
-                        <div className="relative">
+                        {/* Country Code Dropdown */}
+                        <div className="relative w-32">
+                            <select
+                                value={countryCode}
+                                onChange={(e) => setCountryCode(e.target.value)}
+                                onFocus={() => setPhoneFocused(true)}
+                                onBlur={() => setPhoneFocused(false)}
+                                disabled={isLoading}
+                                className={`w-full px-3 py-2.5 border-2 ${
+                                    phoneError
+                                        ? 'border-red-300 focus:ring-red-500 focus:border-red-500 bg-red-50 dark:bg-red-900/10'
+                                        : phoneFocused
+                                            ? 'border-purple-500 bg-white dark:bg-gray-800'
+                                            : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800'
+                                } rounded-lg text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500/20 transition-all duration-200 text-sm font-medium appearance-none cursor-pointer`}
+                                style={{
+                                    backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='currentColor'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E")`,
+                                    backgroundRepeat: 'no-repeat',
+                                    backgroundPosition: 'right 0.5rem center',
+                                    backgroundSize: '1.25rem',
+                                    paddingRight: '2rem'
+                                }}
+                            >
+                                {countryCodes.map((country) => (
+                                    <option key={country.code} value={country.code}>
+                                        {country.flag} {country.code}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        {/* Phone Number Input */}
+                        <div className="relative flex-1">
                             <div
-                                className={`absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none transition-colors duration-200 ${
+                                className={`absolute left-3 top-1/2 -translate-y-1/2 transition-colors ${
                                     phoneFocused ? 'text-purple-600 dark:text-purple-400' : 'text-gray-400'
                                 }`}>
                                 <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -268,19 +333,21 @@ const ContactInfoStep: React.FC<ContactInfoStepProps> = ({onSubmit, isLoading = 
                                 id="phone"
                                 value={phone}
                                 onChange={(e) => {
-                                    setPhone(e.target.value);
+                                    // Allow only numbers, spaces, dashes, and parentheses
+                                    const value = e.target.value.replace(/[^\d\s\-\(\)]/g, '');
+                                    setPhone(value);
                                     setPhoneError('');
                                 }}
                                 onFocus={() => setPhoneFocused(true)}
                                 onBlur={() => setPhoneFocused(false)}
-                                className={`block w-full pl-10 pr-4 py-2.5 border-2 ${
+                                className={`block w-full pl-11 pr-4 py-2.5 border-2 ${
                                     phoneError
                                         ? 'border-red-300 focus:ring-red-500 focus:border-red-500 bg-red-50 dark:bg-red-900/10'
                                         : phoneFocused
                                             ? 'border-purple-500 bg-white dark:bg-gray-800'
                                             : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800'
                                 } rounded-lg text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500/20 transition-all duration-200 text-sm font-medium`}
-                                placeholder="+1 (555) 123-4567"
+                                placeholder="9392359162"
                                 disabled={isLoading}
                             />
 
@@ -305,6 +372,21 @@ const ContactInfoStep: React.FC<ContactInfoStepProps> = ({onSubmit, isLoading = 
                             </AnimatePresence>
                         </div>
                     </motion.div>
+
+                    {/* Show formatted full phone number */}
+                    {phone && validatePhone(phone) && !phoneError && (
+                        <motion.div
+                            initial={{opacity: 0, y: -5}}
+                            animate={{opacity: 1, y: 0}}
+                            className="mt-2 flex items-center gap-2 text-xs font-medium text-green-600 dark:text-green-400"
+                        >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                                      d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                            </svg>
+                            Full number: {countryCode} {phone}
+                        </motion.div>
+                    )}
 
                     <AnimatePresence mode="wait">
                         {phoneError ? (
@@ -331,7 +413,7 @@ const ContactInfoStep: React.FC<ContactInfoStepProps> = ({onSubmit, isLoading = 
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
                                           d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
                                 </svg>
-                                Get instant SMS notifications (recommended but optional)
+                                Required for OTP verification and instant SMS notifications
                             </motion.p>
                         )}
                     </AnimatePresence>

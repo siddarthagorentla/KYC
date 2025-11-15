@@ -16,6 +16,70 @@ import {
 import {notificationService} from '../services/notificationService.js';
 import {fraudDetectionService} from '../services/fraudDetectionService.js';
 
+// In-memory storage for verification attempts (in production, use Redis or database)
+const verificationAttempts = new Map<string, {
+    attempts: number;
+    lastAttempt: number;
+    requiresManualReview: boolean
+}>();
+const MAX_VERIFICATION_ATTEMPTS = 5;
+
+// Helper function to check and update verification attempts
+function checkVerificationAttempts(identifier: string): {
+    allowed: boolean;
+    attemptsLeft: number;
+    requiresManualReview: boolean;
+} {
+    const now = Date.now();
+    const record = verificationAttempts.get(identifier);
+
+    if (!record) {
+        // First attempt
+        verificationAttempts.set(identifier, {attempts: 0, lastAttempt: now, requiresManualReview: false});
+        return {allowed: true, attemptsLeft: MAX_VERIFICATION_ATTEMPTS, requiresManualReview: false};
+    }
+
+    // Check if manual review already required
+    if (record.requiresManualReview) {
+        return {allowed: false, attemptsLeft: 0, requiresManualReview: true};
+    }
+
+    // Check if max attempts exceeded
+    if (record.attempts >= MAX_VERIFICATION_ATTEMPTS) {
+        record.requiresManualReview = true;
+        verificationAttempts.set(identifier, record);
+        console.log(`⚠️  User ${identifier} escalated to manual review after ${MAX_VERIFICATION_ATTEMPTS} failed attempts`);
+        return {allowed: false, attemptsLeft: 0, requiresManualReview: true};
+    }
+
+    const attemptsLeft = MAX_VERIFICATION_ATTEMPTS - record.attempts;
+    return {allowed: true, attemptsLeft, requiresManualReview: false};
+}
+
+function recordFailedAttempt(identifier: string): void {
+    const now = Date.now();
+    const record = verificationAttempts.get(identifier);
+
+    if (record) {
+        record.attempts += 1;
+        record.lastAttempt = now;
+
+        // Check if this failure triggers manual review
+        if (record.attempts >= MAX_VERIFICATION_ATTEMPTS) {
+            record.requiresManualReview = true;
+            console.log(`🔔 User ${identifier} requires manual review after ${record.attempts} failed attempts`);
+        }
+
+        verificationAttempts.set(identifier, record);
+        console.log(`⚠️  Failed attempt recorded for ${identifier}. Total: ${record.attempts}/${MAX_VERIFICATION_ATTEMPTS}`);
+    }
+}
+
+function clearAttempts(identifier: string): void {
+    verificationAttempts.delete(identifier);
+    console.log(`✅ Verification attempts cleared for ${identifier}`);
+}
+
 // Initialize repository
 const appRepo = new ApplicationRepository();
 
@@ -26,6 +90,23 @@ if (!API_KEY) {
 }
 
 const genAI = new GoogleGenerativeAI(API_KEY);
+
+// Add request throttling to prevent API overload
+let lastRequestTime = 0;
+const MIN_REQUEST_INTERVAL = 3000; // Minimum 3 seconds between requests
+
+async function throttleRequest() {
+    const now = Date.now();
+    const timeSinceLastRequest = now - lastRequestTime;
+
+    if (timeSinceLastRequest < MIN_REQUEST_INTERVAL) {
+        const delay = MIN_REQUEST_INTERVAL - timeSinceLastRequest;
+        console.log(`⏱️  Throttling request - waiting ${delay}ms before next API call`);
+        await new Promise(resolve => setTimeout(resolve, delay));
+    }
+
+    lastRequestTime = Date.now();
+}
 
 const flashModel = genAI.getGenerativeModel({
     model: "gemini-2.5-flash",
@@ -51,8 +132,8 @@ const fileToGenerativePart = (file: Express.Multer.File): Part => {
  */
 async function retryWithBackoff<T>(
     fn: () => Promise<T>,
-    maxRetries: number = 3,
-    initialDelay: number = 1000
+    maxRetries: number = 7,
+    initialDelay: number = 2000
 ): Promise<T> {
     let lastError: any;
 
@@ -83,6 +164,7 @@ async function retryWithBackoff<T>(
 
 export const extractDocument = async (req: Request, res: Response) => {
     try {
+        await throttleRequest();
         if (!req.file) {
             return res.status(400).json({ error: 'No file uploaded.' });
         }
@@ -91,15 +173,24 @@ export const extractDocument = async (req: Request, res: Response) => {
              return res.status(400).json({ error: 'Invalid documentType specified.' });
         }
 
+        // Validate file type - support both images and PDFs
+        const allowedMimeTypes = ['image/png', 'image/jpeg', 'image/webp', 'application/pdf'];
+        if (!allowedMimeTypes.includes(req.file.mimetype)) {
+            return res.status(400).json({
+                error: 'Invalid file type. Please upload PNG, JPG, WEBP, or PDF.'
+            });
+        }
+
         const imagePart = fileToGenerativePart(req.file);
         let promptText: string;
         let generationConfig: GenerationConfig;
 
         if (documentType === 'ID') {
             promptText = `
-                Extract the following details from this ID card image: Full Name, Date of Birth (in YYYY-MM-DD format), and Document ID Number.
+                Extract the following details from this ${req.file.mimetype === 'application/pdf' ? 'PDF document' : 'image'}: Full Name, Date of Birth (in YYYY-MM-DD format), and Document ID Number.
                 IMPORTANT: The Date of Birth MUST be in YYYY-MM-DD format (e.g., 2003-05-15). If you can only see the year, use YYYY-01-01 format.
                 Assess its validity based on visual cues. Is it blurry? Does it look like a real, unaltered ID?
+                ${req.file.mimetype === 'application/pdf' ? 'If this is a scanned PDF, extract text carefully from all pages.' : ''}
             `;
             generationConfig = {
                 responseMimeType: 'application/json',
@@ -117,8 +208,9 @@ export const extractDocument = async (req: Request, res: Response) => {
             };
         } else { // Address Proof
             promptText = `
-                Extract the full name and full address from this address proof document.
+                Extract the full name and full address from this ${req.file.mimetype === 'application/pdf' ? 'PDF document' : 'image'}.
                 Assess its validity. Does it look like an official document (e.g., utility bill, bank statement)? Is the text clear?
+                ${req.file.mimetype === 'application/pdf' ? 'If this is a scanned PDF, extract text carefully from all pages.' : ''}
             `;
             generationConfig = {
                 responseMimeType: 'application/json',
@@ -149,12 +241,39 @@ export const extractDocument = async (req: Request, res: Response) => {
     } catch (error) {
         logSystemError(error as Error, 'Error in extractDocument');
         console.error('Error in extractDocument:', error);
+
+        // Provide user-friendly error message for API overload
+        if (error instanceof Error && error.message.includes('overloaded')) {
+            return res.status(503).json({
+                error: 'Our AI service is currently experiencing high demand. Please try again in a few moments.',
+                retryable: true
+            });
+        }
+
         res.status(500).json({ error: 'Failed to process the document.' });
     }
 };
 
 export const verifySelfieWithAI = async (req: Request, res: Response) => {
     try {
+        await throttleRequest();
+
+        // Get phone number from request body for attempt tracking
+        const phone = req.body.phone;
+        if (phone) {
+            // Check verification attempts
+            const attemptCheck = checkVerificationAttempts(phone);
+            if (!attemptCheck.allowed) {
+                if (attemptCheck.requiresManualReview) {
+                    return res.status(403).json({
+                        error: `Too many failed verification attempts. Your application has been escalated for manual review. Please continue the submission or contact support.`,
+                        requiresManualReview: true,
+                        attemptsLeft: 0
+                    });
+                }
+            }
+        }
+
         const files = req.files as { [fieldname:string]: Express.Multer.File[] };
         if (!files || !files.idFile?.[0] || !files.selfieFile?.[0]) {
             return res.status(400).json({ error: 'Both idFile and selfieFile are required.' });
@@ -201,17 +320,38 @@ export const verifySelfieWithAI = async (req: Request, res: Response) => {
 
         const data = JSON.parse(result.response.text());
         logFaceVerification('temp-app-id', data.isMatch, data.confidence, data.notes);
+
+        // Record failed attempt if verification failed
+        if (phone && (!data.isMatch || data.confidence === 'low')) {
+            recordFailedAttempt(phone);
+        }
+
+        // Clear attempts on successful high-confidence match
+        if (phone && data.isMatch && data.confidence === 'high') {
+            clearAttempts(phone);
+        }
+
         res.status(200).json(data);
 
     } catch (error) {
         logSystemError(error as Error, 'Error in verifySelfieWithAI');
         console.error('Error in verifySelfieWithAI:', error);
+
+        // Provide user-friendly error message for API overload
+        if (error instanceof Error && error.message.includes('overloaded')) {
+            return res.status(503).json({
+                error: 'Our AI service is currently experiencing high demand. Please try again in a few moments.',
+                retryable: true
+            });
+        }
+
         res.status(500).json({ error: 'Failed to verify selfie.' });
     }
 };
 
 export const assessRiskWithAI = async (req: Request, res: Response) => {
     try {
+        await throttleRequest();
         const {
             idData,
             addressData,
@@ -225,6 +365,16 @@ export const assessRiskWithAI = async (req: Request, res: Response) => {
         } = req.body;
         if (!idData || !addressData || !selfieResult) {
             return res.status(400).json({ error: 'Missing data for risk assessment.' });
+        }
+
+        // Check if user requires manual review due to failed verification attempts
+        let forceManualReview = false;
+        if (phone) {
+            const attemptCheck = checkVerificationAttempts(phone);
+            if (attemptCheck.requiresManualReview) {
+                forceManualReview = true;
+                console.log(`📋 Application for ${phone} flagged for manual review due to failed verification attempts`);
+            }
         }
 
         // Normalize date format - ensure YYYY-MM-DD
@@ -290,9 +440,15 @@ export const assessRiskWithAI = async (req: Request, res: Response) => {
 
         const riskProfile = JSON.parse(result.response.text());
         logRiskAssessment('temp-app-id', riskProfile.riskLevel.toLowerCase() as 'low' | 'medium' | 'high', 0.5, riskProfile.justification);
+
         // Determine status based on risk level (lowercase to match database constraint)
         let status: 'approved' | 'pending_review' | 'rejected';
-        if (riskProfile.riskLevel === 'low' || riskProfile.riskLevel === 'Low') {
+
+        if (forceManualReview) {
+            // If forced manual review, override status to pending_review
+            status = 'pending_review';
+            console.log(`⚠️ Status overridden to pending_review due to manual review requirement for phone ${phone}`);
+        } else if (riskProfile.riskLevel === 'low' || riskProfile.riskLevel === 'Low') {
             status = 'approved';
         } else if (riskProfile.riskLevel === 'medium' || riskProfile.riskLevel === 'Medium') {
             status = 'pending_review';
@@ -363,45 +519,84 @@ export const assessRiskWithAI = async (req: Request, res: Response) => {
 
         try {
             // Send initial submission notification
-            await notificationService.notifyApplicationSubmitted(
+            const submissionResult = await notificationService.notifyApplicationSubmitted(
                 applicationId,
                 customerName,
                 customerEmail,
-                customerPhone
+                customerPhone,
+                application.submittedAt
             );
-            console.log(`📧 Submission notification sent to ${customerEmail}`);
+
+            if (submissionResult.email) {
+                console.log(`📧 Submission notification email sent to ${customerEmail}`);
+            }
+            if (submissionResult.sms) {
+                console.log(`📱 Submission notification SMS sent to ${customerPhone}`);
+            }
 
             // Send status-specific notification
             if (status === 'approved') {
-                await notificationService.notifyApplicationApproved(
+                const approvalResult = await notificationService.notifyApplicationApproved(
                     applicationId,
                     customerName,
                     customerEmail,
                     customerPhone,
-                    riskProfile.riskLevel
+                    riskProfile.riskLevel,
+                    application.submittedAt
                 );
-                console.log(`📧 Approval notification sent to ${customerEmail}`);
+
+                if (approvalResult.email) {
+                    console.log(`📧 Approval notification email sent to ${customerEmail}`);
+                }
+                if (approvalResult.sms) {
+                    console.log(`📱 Approval notification SMS sent to ${customerPhone}`);
+                }
             } else if (status === 'pending_review') {
-                await notificationService.notifyApplicationPendingReview(
-                    applicationId,
-                    customerName,
-                    customerEmail,
-                    customerPhone
-                );
-                console.log(`📧 Pending review notification sent to ${customerEmail}`);
-            } else if (status === 'rejected') {
-                await notificationService.notifyApplicationRejected(
+                // Determine reason for manual review
+                let reviewReason = 'Standard compliance review';
+                if (forceManualReview) {
+                    reviewReason = 'Multiple verification attempts - Escalated to manual review for security';
+                } else if (riskProfile.riskLevel === 'medium' || riskProfile.riskLevel === 'Medium') {
+                    reviewReason = 'Medium risk level detected - Requires compliance team verification';
+                } else if (application.fraudAnalysis && application.fraudAnalysis.requiresManualReview) {
+                    reviewReason = 'Potential fraud indicators detected - Requires detailed review';
+                }
+
+                const reviewResult = await notificationService.notifyApplicationPendingReview(
                     applicationId,
                     customerName,
                     customerEmail,
                     customerPhone,
-                    riskProfile.justification
+                    reviewReason,
+                    application.submittedAt
                 );
-                console.log(`📧 Rejection notification sent to ${customerEmail}`);
+
+                if (reviewResult.email) {
+                    console.log(`📧 Pending review notification email sent to ${customerEmail}`);
+                }
+                if (reviewResult.sms) {
+                    console.log(`📱 Pending review notification SMS sent to ${customerPhone}`);
+                }
+            } else if (status === 'rejected') {
+                const rejectionResult = await notificationService.notifyApplicationRejected(
+                    applicationId,
+                    customerName,
+                    customerEmail,
+                    customerPhone,
+                    riskProfile.justification,
+                    application.submittedAt
+                );
+
+                if (rejectionResult.email) {
+                    console.log(`📧 Rejection notification email sent to ${customerEmail}`);
+                }
+                if (rejectionResult.sms) {
+                    console.log(`📱 Rejection notification SMS sent to ${customerPhone}`);
+                }
             }
-        } catch (notifError) {
-            // Don't fail the request if notifications fail
-            console.error('⚠️  Notification error (non-fatal):', notifError);
+        } catch (notifError: any) {
+            // Don't fail the request if notifications fail - just log it
+            console.error('⚠️  Notification error (application still saved):', notifError?.message || notifError);
         }
 
         res.status(200).json({...riskProfile, applicationId});
@@ -409,6 +604,15 @@ export const assessRiskWithAI = async (req: Request, res: Response) => {
     } catch (error) {
         logSystemError(error as Error, 'Error in assessRiskWithAI');
         console.error('Error in assessRiskWithAI:', error);
+
+        // Provide user-friendly error message for API overload
+        if (error instanceof Error && error.message.includes('overloaded')) {
+            return res.status(503).json({
+                error: 'Our AI service is currently experiencing high demand. Please try again in a few moments.',
+                retryable: true
+            });
+        }
+
         res.status(500).json({ error: 'Failed to assess risk.' });
     }
 };
@@ -419,6 +623,7 @@ export const assessRiskWithAI = async (req: Request, res: Response) => {
  */
 export const handleChat = async (req: Request, res: Response) => {
     try {
+        await throttleRequest();
         // Expect the user's message and the conversation history from the frontend
         const { message, history } = req.body; 
         if (!message) {
@@ -450,5 +655,234 @@ export const handleChat = async (req: Request, res: Response) => {
         logSystemError(error as Error, 'Error in handleChat');
         console.error('Error in handleChat:', error);
         res.status(500).json({ error: 'Failed to get chat response.' });
+    }
+};
+
+/**
+ * Endpoint to check verification attempts and lockout status by phone number.
+ * Call this endpoint BEFORE showing the verification screen to prevent bypass via page refresh.
+ * GET or POST to /api/verification/checkAttempts with { phone: "+1234567890" }
+ */
+export const checkVerificationAttemptStatus = async (req: Request, res: Response) => {
+    try {
+        const phone = req.body.phone || req.query.phone;
+        if (!phone) {
+            return res.status(400).json({error: "Phone number is required"});
+        }
+
+        const attemptInfo = checkVerificationAttempts(phone);
+
+        // If manual review required, send status
+        if (!attemptInfo.allowed) {
+            if (attemptInfo.requiresManualReview) {
+                return res.status(403).json({
+                    error: "Too many verification attempts. Your application requires manual review.",
+                    requiresManualReview: true,
+                    attemptsLeft: 0
+                });
+            }
+        }
+
+        res.status(200).json({
+            allowed: true,
+            attemptsLeft: attemptInfo.attemptsLeft,
+            requiresManualReview: attemptInfo.requiresManualReview
+        });
+
+    } catch (error) {
+        logSystemError(error as Error, "Error in checkVerificationAttemptStatus");
+        res.status(500).json({error: "Failed to check verification attempts."});
+    }
+};
+
+/**
+ * NEW: Verify liveness detection photo
+ * This analyzes a SINGLE photo where the person is holding their ID document next to their face
+ * It compares the live face with the photo ON the ID document being held (not a separate uploaded document)
+ */
+export const verifyLivenessPhoto = async (req: Request, res: Response) => {
+    try {
+        console.log('🔍 Liveness Detection Request Received:', {
+            hasFiles: !!req.files,
+            hasFile: !!req.file,
+            filesKeys: req.files ? Object.keys(req.files) : 'none',
+            bodyKeys: Object.keys(req.body)
+        });
+
+        // Get phone number from request body for attempt tracking
+        const phone = req.body.phone;
+        if (phone) {
+            // Check verification attempts
+            const attemptCheck = checkVerificationAttempts(phone);
+            if (!attemptCheck.allowed) {
+                if (attemptCheck.requiresManualReview) {
+                    return res.status(403).json({
+                        error: `Too many failed verification attempts. Your application has been escalated for manual review. Please continue the submission or contact support.`,
+                        requiresManualReview: true,
+                        attemptsLeft: 0
+                    });
+                }
+            }
+        }
+
+        // Handle both upload.single() and upload.fields() formats
+        let livenessFile: Express.Multer.File | undefined;
+
+        // Check if using upload.single('livenessFile') - file is in req.file
+        if (req.file) {
+            console.log('📁 Using req.file (upload.single format)');
+            livenessFile = req.file;
+        }
+        // Check if using upload.fields([{name: 'livenessFile'}]) - file is in req.files
+        else if (req.files) {
+            const files = req.files as { [fieldname: string]: Express.Multer.File[] };
+            if (files.livenessFile && files.livenessFile[0]) {
+                console.log('📁 Using req.files (upload.fields format)');
+                livenessFile = files.livenessFile[0];
+            }
+        }
+
+        if (!livenessFile) {
+            console.error('❌ No liveness file found in request');
+            return res.status(400).json({error: 'Liveness photo is required. Please capture a photo with your ID document.'});
+        }
+
+        console.log('📸 Liveness file received:', {
+            size: `${(livenessFile.size / 1024).toFixed(2)} KB`,
+            mimeType: livenessFile.mimetype,
+            originalName: livenessFile.originalname,
+            fieldname: livenessFile.fieldname,
+            bufferSize: livenessFile.buffer?.length || 0
+        });
+
+        // Validate file size (max 10MB)
+        if (livenessFile.size > 10 * 1024 * 1024) {
+            console.error('❌ File too large:', livenessFile.size);
+            return res.status(400).json({error: 'File too large. Please ensure the photo is under 10MB.'});
+        }
+
+        // Validate file has buffer
+        if (!livenessFile.buffer || livenessFile.buffer.length === 0) {
+            console.error('❌ File buffer is empty');
+            return res.status(400).json({error: 'File upload failed. Please try again.'});
+        }
+
+        // Validate file type
+        const allowedMimeTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
+        if (!allowedMimeTypes.includes(livenessFile.mimetype)) {
+            console.error('❌ Invalid mime type:', livenessFile.mimetype);
+            return res.status(400).json({error: 'Invalid file type. Please upload a JPG, PNG, or WEBP image.'});
+        }
+
+        await throttleRequest();
+
+        console.log('✅ File validation passed, converting to base64...');
+        const livenessImagePart = fileToGenerativePart(livenessFile);
+        console.log('✅ Base64 conversion complete, preparing Gemini API request...');
+        console.log('🤖 Sending to Gemini API for liveness analysis...');
+
+        const prompt = `
+            Analyze this liveness verification photo where a person is holding their ID document next to their face.
+            
+            CRITICAL INSTRUCTIONS:
+            1. **Identify the live person's face** in the photo
+            2. **Identify the ID document** being held in the photo
+            3. **Locate the photo ON the ID document** (the printed photo on the ID card)
+            4. **Compare the live person's face** with **the photo printed on the ID document they're holding**
+            5. **Assess liveness**: Does the person look real (not a screen, photo, or deepfake)?
+            6. **Check document authenticity**: Does the ID document look real (not a printout or screenshot)?
+            7. **Verify positioning**: Is the person's hand visible holding the document?
+            
+            IMPORTANT: 
+            - You are comparing the LIVE FACE in this photo with the PHOTO ON THE ID CARD in the same photo
+            - This is NOT a comparison with a separately uploaded document
+            - The ID document must be physically held and visible next to the face
+            - Check if both the face and ID document are clearly visible
+            
+            Provide:
+            - isMatch: true if the live face matches the photo on the ID being held
+            - confidence: 'high', 'medium', or 'low' (must be exact lowercase strings)
+            - notes: Detailed explanation of your analysis
+            - documentVisible: true if the ID document is clearly visible
+            - handVisible: true if a human hand is visible holding the document
+            - livenessConfident: true if you're confident this is a real person (not a photo/screen)
+        `;
+
+        const generationConfig: GenerationConfig = {
+            responseMimeType: 'application/json',
+            responseSchema: {
+                type: "OBJECT",
+                properties: {
+                    isMatch: {type: "BOOLEAN"},
+                    confidence: {type: "STRING"},
+                    notes: {type: "STRING"},
+                    documentVisible: {type: "BOOLEAN"},
+                    handVisible: {type: "BOOLEAN"},
+                    livenessConfident: {type: "BOOLEAN"}
+                },
+                required: ['isMatch', 'confidence', 'notes', 'documentVisible', 'handVisible', 'livenessConfident'],
+            } as any,
+        };
+
+        console.log('📤 Sending request to Gemini API with retry logic...');
+        const result = await retryWithBackoff(async () => {
+            return flashModel.generateContent({
+                contents: [{
+                    role: 'user', parts: [
+                        {text: "This is a liveness verification photo (person holding ID next to face):"},
+                        livenessImagePart,
+                        {text: prompt},
+                    ]
+                }],
+                generationConfig
+            });
+        });
+
+        console.log('✅ Gemini API responded successfully');
+        const data = JSON.parse(result.response.text());
+        logFaceVerification('liveness-check', data.isMatch, data.confidence, data.notes);
+
+        // Record failed attempt if verification failed
+        if (phone && (!data.isMatch || data.confidence === 'low')) {
+            recordFailedAttempt(phone);
+        }
+
+        // Clear attempts on successful high-confidence match
+        if (phone && data.isMatch && data.confidence === 'high') {
+            clearAttempts(phone);
+        }
+
+        console.log('🔍 Liveness Verification Result:', {
+            isMatch: data.isMatch,
+            confidence: data.confidence,
+            documentVisible: data.documentVisible,
+            handVisible: data.handVisible,
+            livenessConfident: data.livenessConfident,
+            notes: data.notes.substring(0, 100) + '...'
+        });
+
+        res.status(200).json(data);
+
+    } catch (error) {
+        logSystemError(error as Error, 'Error in verifyLivenessPhoto');
+        console.error('❌ Error in verifyLivenessPhoto:', error);
+
+        // Provide user-friendly error message for API overload
+        if (error instanceof Error) {
+            console.error('❌ Error details:', {
+                message: error.message,
+                name: error.name,
+                stack: error.stack?.substring(0, 200)
+            });
+
+            if (error.message.includes('overloaded') || error.message.includes('503')) {
+                return res.status(503).json({
+                    error: 'Our AI service is currently experiencing high demand. Please try again in a few moments.',
+                    retryable: true
+                });
+            }
+        }
+
+        res.status(500).json({error: 'Failed to verify liveness photo. Please try again.'});
     }
 };

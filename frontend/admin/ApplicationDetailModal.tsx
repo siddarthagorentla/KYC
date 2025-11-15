@@ -103,6 +103,31 @@ const ApplicationDetailModal: React.FC<ApplicationDetailModalProps> = ({
         return statusMap[status] || status;
     };
 
+    const formatDateOfBirth = (dob: string | undefined): string => {
+        if (!dob) return 'N/A';
+
+        // If it's already in YYYY-MM-DD format, return as is
+        if (/^\d{4}-\d{2}-\d{2}$/.test(dob)) {
+            return dob;
+        }
+
+        // If it's an ISO timestamp, parse and format
+        try {
+            const date = new Date(dob);
+            // Check if date is valid
+            if (isNaN(date.getTime())) {
+                return dob; // Return original if can't parse
+            }
+            // Format as YYYY-MM-DD
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        } catch (e) {
+            return dob; // Return original if error
+        }
+    };
+
     if (isLoading) {
         return (
             <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
@@ -207,7 +232,7 @@ const ApplicationDetailModal: React.FC<ApplicationDetailModalProps> = ({
                                         <InfoCard icon={User} label="Full Name"
                                                   value={application.idData.fullName || 'N/A'}/>
                                         <InfoCard icon={Calendar} label="Date of Birth"
-                                                  value={application.idData.dateOfBirth || 'N/A'}/>
+                                                  value={formatDateOfBirth(application.idData.dateOfBirth) || 'N/A'}/>
                                         <InfoCard icon={Mail} label="Document Number"
                                                   value={application.idData.documentNumber || 'N/A'}/>
                                         <InfoCard icon={Building} label="Nationality"

@@ -21,7 +21,12 @@ async function handleApiResponse(response: Response) {
     // Try to get a specific error message from the backend's JSON response
     const errorData = await response.json().catch(() => ({})); // Use empty object if JSON parsing fails
     const errorMessage = errorData.error || `Server responded with status: ${response.status}`;
-    throw new Error(errorMessage);
+
+      // Create error with additional metadata
+      const error: any = new Error(errorMessage);
+      error.retryable = errorData.retryable || false;
+      error.status = response.status;
+      throw error;
   }
   return response.json();
 }
@@ -47,9 +52,17 @@ export const extractAndVerifyDocument = async (
       body: formData,
     });
     return handleApiResponse(response);
-  } catch (error) {
+  } catch (error: any) {
     console.error("Error processing document via backend:", error);
-    // Provide a user-friendly error message
+
+      // If it's a retryable error (503 API overload), throw with that info
+      if (error.retryable) {
+          const retryableError: any = new Error(error.message);
+          retryableError.retryable = true;
+          throw retryableError;
+      }
+
+      // Provide a user-friendly error message
     throw new Error("Failed to analyze the document. Please ensure it's a clear image and try again.");
   }
 };
@@ -58,12 +71,16 @@ export const extractAndVerifyDocument = async (
  * Sends the ID document and the selfie file to the backend for face verification.
  * @param idFile The file for the ID document.
  * @param selfieFile The file for the captured selfie.
+ * @param phone The user's verified phone number for attempt tracking (optional but recommended).
  * @returns A promise that resolves to the SelfieVerificationResult.
  */
-export const verifySelfie = async (idFile: File, selfieFile: File): Promise<SelfieVerificationResult> => {
+export const verifySelfie = async (idFile: File, selfieFile: File, phone?: string): Promise<SelfieVerificationResult> => {
     const formData = new FormData();
     formData.append('idFile', idFile);
     formData.append('selfieFile', selfieFile);
+    if (phone) {
+        formData.append('phone', phone);
+    }
 
     try {
         // Use the absolute URL to your backend

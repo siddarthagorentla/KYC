@@ -34,7 +34,7 @@ apiClient.interceptors.request.use((config) => {
     return config;
 });
 
-// Handle 401 errors
+// Handle 401 errors and network errors
 apiClient.interceptors.response.use(
     (response) => response,
     (error) => {
@@ -42,9 +42,18 @@ apiClient.interceptors.response.use(
             clearToken();
             window.location.href = '/#/admin/login';
         }
+
+        // Handle network errors
+        if (error.code === 'ECONNABORTED' || error.message === 'Network Error') {
+            throw new Error('Network error: Unable to connect to the server. Please check if the backend is running.');
+        }
+
         return Promise.reject(error);
     }
 );
+
+// Export apiClient for use in other services
+export {apiClient};
 
 export interface AdminApplication {
     id: string;
@@ -82,6 +91,9 @@ export const login = async (username: string, password: string) => {
 
         return response.data;
     } catch (error: any) {
+        if (error.code === 'ECONNABORTED' || error.message === 'Network Error') {
+            throw new Error('Cannot connect to server. Please ensure the backend is running on http://localhost:8000');
+        }
         throw new Error(error.response?.data?.error || 'Login failed');
     }
 };
@@ -93,20 +105,29 @@ export const adminLogin = login;
  * Get all applications with optional status filter
  */
 export const fetchApplications = async (status?: string): Promise<AdminApplication[]> => {
-    const url = status && status !== 'all'
-        ? `/admin/applications?status=${status}`
-        : '/admin/applications';
+    try {
+        const url = status && status !== 'all'
+            ? `/admin/applications?status=${status}`
+            : '/admin/applications';
 
-    const response = await apiClient.get(url);
-    return response.data;
+        const response = await apiClient.get(url);
+        return response.data;
+    } catch (error: any) {
+        console.error('Error fetching applications:', error);
+        throw new Error(error.response?.data?.error || 'Failed to fetch applications');
+    }
 };
 
 /**
  * Get a single application by ID
  */
 export const getApplicationById = async (id: string): Promise<AdminApplication> => {
-    const response = await apiClient.get(`/admin/applications/${id}`);
-    return response.data;
+    try {
+        const response = await apiClient.get(`/admin/applications/${id}`);
+        return response.data;
+    } catch (error: any) {
+        throw new Error(error.response?.data?.error || 'Failed to fetch application');
+    }
 };
 
 /**
@@ -117,11 +138,15 @@ export const adjudicateApplication = async (
     decision: 'approved' | 'rejected',
     notes: string
 ) => {
-    const response = await apiClient.post(`/admin/applications/${id}/decision`, {
-        decision,
-        notes,
-    });
-    return response.data;
+    try {
+        const response = await apiClient.post(`/admin/applications/${id}/decision`, {
+            decision,
+            notes,
+        });
+        return response.data;
+    } catch (error: any) {
+        throw new Error(error.response?.data?.error || 'Failed to update application');
+    }
 };
 
 export const createAdminUser = async (userData: {
@@ -130,6 +155,10 @@ export const createAdminUser = async (userData: {
     email: string;
     role?: string;
 }) => {
-    const response = await apiClient.post('/admin/users', userData);
-    return response.data;
+    try {
+        const response = await apiClient.post('/admin/users', userData);
+        return response.data;
+    } catch (error: any) {
+        throw new Error(error.response?.data?.error || 'Failed to create admin user');
+    }
 };

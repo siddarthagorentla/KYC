@@ -409,27 +409,6 @@ const AdminLogin: React.FC<AdminLoginProps> = ({onLoginSuccess}) => {
                                             )}
                                         </motion.button>
 
-                                        {/* Demo Credentials */}
-                                        <div className="pt-6 border-t-2 border-gray-200 dark:border-gray-800">
-                                            <div className="flex items-center justify-center gap-2 mb-3">
-                                                <div
-                                                    className="h-px flex-1 bg-gradient-to-r from-transparent to-gray-300 dark:to-gray-700"/>
-                                                <span
-                                                    className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Demo Access</span>
-                                                <div
-                                                    className="h-px flex-1 bg-gradient-to-l from-transparent to-gray-300 dark:to-gray-700"/>
-                                            </div>
-                                            <div
-                                                className="bg-gradient-to-r from-indigo-50 to-purple-50 dark:from-indigo-900/20 dark:to-purple-900/20 rounded-xl p-4 border border-indigo-200/50 dark:border-indigo-800/50">
-                                                <p className="text-center text-sm text-gray-700 dark:text-gray-300">
-                                                    <span className="font-semibold">Username:</span> <code
-                                                    className="px-2 py-1 bg-white/50 dark:bg-gray-800/50 rounded font-mono text-indigo-600 dark:text-indigo-400">admin</code>
-                                                    <span className="mx-2">•</span>
-                                                    <span className="font-semibold">Password:</span> <code
-                                                    className="px-2 py-1 bg-white/50 dark:bg-gray-800/50 rounded font-mono text-indigo-600 dark:text-indigo-400">admin123</code>
-                                                </p>
-                                            </div>
-                                        </div>
                                     </form>
                                 </div>
                             </div>
