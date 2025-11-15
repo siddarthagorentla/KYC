@@ -124,9 +124,9 @@
 │                │  │                │  │                     │
 │ Gemini 2.5 AI  │  │ PostgreSQL 12+ │  │ • SendGrid (Email)  │
 │                │  │                │  │ • Twilio (SMS)      │
-│ • Flash (OCR)  │  │ • 10+ Tables   │  │ • Cloud Storage     │
+│ • Flash (OCR)  │  │ • 9 Tables     │  │ • Cloud Storage     │
 │ • Pro (Risk)   │  │ • 12+ Indexes  │  │                     │
-│ • 5-10 sec     │  │ • 4+ Views     │  │                     │
+│ • 5-10 sec     │  │ • 2+ Views     │  │                     │
 │                │  │ • ACID         │  │                     │
 └────────────────┘  └────────────────┘  └─────────────────────┘
 ```
@@ -281,7 +281,7 @@ Customer Submits Application
 
 ### 3.1 Entity Relationship Diagram
 
-**Core Tables (9 Primary + 2 Supporting = 11 Total):**
+**Core Tables (9 Total):**
 
 ```
 ┌─────────────────────────────────────────────────────────┐
@@ -953,7 +953,7 @@ if (isMatch && livenessConfident && handVisible && documentVisible) {
 - Duplicate detection
 - Cross-reference with fraud database
 
-### 4.5 Fraud Detection Service
+### 4.7 Fraud Detection Service
 
 **6 Fraud Detection Mechanisms:**
 
@@ -1091,7 +1091,7 @@ return Math.min(100, Math.round(riskScore));
 
 **Detection Rate:** 95%+ fraud detection accuracy
 
-### 4.6 Bias Detection System (UNIQUE DIFFERENTIATOR)
+### 4.8 Bias Detection System (UNIQUE DIFFERENTIATOR)
 
 **EEOC 80% Rule Implementation:**
 
@@ -1188,7 +1188,7 @@ return Math.max(0, Math.min(100, fairnessScore));
 
 **Industry First:** No other KYC solution has built-in bias detection.
 
-### 4.7 AI Chatbot (Customer Support)
+### 4.9 AI Chatbot (Customer Support)
 
 **Purpose:** Contextual help during KYC process
 
@@ -1242,7 +1242,7 @@ systemInstruction: `
 
 **Response Time:** <1 second
 
-### 4.8 Automation Metrics
+### 4.10 Automation Metrics
 
 **70% Auto-Approval Rate:**
 
