@@ -94,7 +94,7 @@
 │  • Document Upload         │  • Fraud Detection Dashboard        │
 │  • Liveness Detection      │  • Bias Monitoring (EEOC 80%)       │
 │  • AI Chatbot              │  • Audit Trail Viewer               │
-│  • Status Tracking         │  • Multi-Account SMS Failover       │
+│  • Status Tracking         │  • Settings & Configuration         │
 │                            │                                     │
 │  Port: 5173 (Dev)          │  Route: /admin/*                    │
 └────────────────────────────┴─────────────────────────────────────┘
@@ -150,9 +150,11 @@
 3. **Business Logic Layer (Services)**
     - Fraud Detection Service (6 fraud indicators)
     - Bias Detection Service (EEOC 80% rule)
-   - Notification Service (Email + SMS with Twilio multi-account failover)
-    - Encryption Service (AES-256)
-    - 2FA Service (TOTP)
+   - Notification Service (Email + SMS with Twilio)
+   - OTP Verification Service (Multi-account failover)
+   - Encryption Service (AES-256)
+   - 2FA Service (TOTP)
+   - Reminder Service (Pending application alerts)
 
 4. **Data Access Layer (Repositories)**
     - Application Repository (CRUD operations)
@@ -177,6 +179,9 @@ POST /api/gemini/extract-document     # Document OCR
 POST /api/gemini/verify-selfie        # Face verification
 POST /api/gemini/assess-risk          # Risk assessment
 POST /api/gemini/chat                 # AI chatbot
+POST /api/otp/send                    # Send OTP for phone verification
+POST /api/otp/verify                  # Verify OTP code
+POST /api/otp/resend                  # Resend OTP
 GET  /api/applications/status/:id     # Status tracking
 POST /api/admin/login                 # Admin authentication
 ```
@@ -208,45 +213,66 @@ Customer Submits Application
   ↓
 1. Contact Info Collection (email + phone)
   ↓
-2. ID Document Upload → Gemini Flash (2-3s)
+2. OTP Verification (Twilio SMS)
+   - Generate 6-digit OTP
+   - Multi-account failover (100 OTPs/day capacity)
+   - Verify phone ownership
+   - Skip option if quota exceeded
+  ↓
+3. ID Document Upload → Gemini Flash (2-3s)
    Extract: fullName, DOB, documentId, nationality
   ↓
-3. Selfie Capture → Gemini Flash (3-4s)
+4. Selfie Capture → Gemini Flash (3-4s)
    Verify: Face match + Liveness detection
+   - Single photo method (person holding ID)
+   - Hand visible verification
+   - Physical document confirmation
   ↓
-4. Address Proof → Gemini Flash (2-3s)
+5. Address Proof → Gemini Flash (2-3s)
    Extract: Address, validate document
   ↓
-5. Additional Documents (Optional)
-  ↓
-6. OTP Verification (Twilio SMS)
+6. Additional Documents (Optional)
+   - Bank statement
+   - Utility bill
+   - Tax documents
   ↓
 7. Risk Assessment → Gemini Pro (1-2s)
    Analyze: All data + Fraud check
   ↓
 8. Fraud Detection Service (Parallel)
-   - Duplicate document check (hash-based)
-   - Behavioral analysis
+   - Duplicate document check (SHA-256 hash-based)
+   - Behavioral analysis (submission patterns)
    - Cross-reference fraud database
+   - Age validation (18+ requirement)
+   - Document expiry check
+   - Name consistency across documents
    - Risk scoring (0-100)
   ↓
 9. Final Decision Logic:
    IF (riskLevel == LOW && fraudScore < 50) → APPROVED
    ELSE IF (riskLevel == MEDIUM || fraudScore 50-70) → PENDING_REVIEW
-   ELSE → REJECTED
+   ELSE IF (riskLevel == HIGH || fraudScore >= 70) → REJECTED
   ↓
 10. Save to PostgreSQL (Transaction)
-   - kyc_applications
-   - extracted_data
-   - selfie_verifications
-   - risk_assessments
-   - audit_logs
+   - kyc_applications (main application data)
+   - extracted_data (OCR results)
+   - selfie_verifications (face match results)
+   - risk_assessments (AI risk analysis)
+   - audit_logs (complete activity trail)
+   - documents (file metadata)
   ↓
-11. Send Notifications (Email + SMS)
-   - Application submitted
-   - Status notification
+11. Send Notifications (Multi-channel)
+   Email:
+   - Application submitted confirmation
+   - Status notification (approved/pending/rejected)
+   SMS:
+   - Status update (if OTP verified)
+   - Multi-account Twilio failover
   ↓
 12. Return Result to Customer (5-10 seconds total)
+   - Instant approval celebration (if approved)
+   - Pending review notification (if review needed)
+   - Application ID for tracking
 ```
 
 ---
@@ -255,9 +281,23 @@ Customer Submits Application
 
 ### 3.1 Entity Relationship Diagram
 
-**Core Tables (10+):**
+**Core Tables (9 Primary + 2 Supporting = 11 Total):**
 
 ```
+┌─────────────────────────────────────────────────────────┐
+│                    users (Customer Data)                │
+├─────────────────────────────────────────────────────────┤
+│ PK  id                  UUID                            │
+│     email               VARCHAR(255) UNIQUE NOT NULL    │
+│     full_name           VARCHAR(255) NOT NULL           │
+│     phone               VARCHAR(50)  NULL               │
+│     created_at          TIMESTAMP    DEFAULT NOW()      │
+│     updated_at          TIMESTAMP    DEFAULT NOW()      │
+│     is_active           BOOLEAN      DEFAULT TRUE       │
+│     last_login          TIMESTAMP    NULL               │
+└────────┬────────────────────────────────────────────────┘
+         │ 1:N
+         ▼
 ┌─────────────────────────────────────────────────────────┐
 │              kyc_applications (Main Table)              │
 ├─────────────────────────────────────────────────────────┤
@@ -333,18 +373,69 @@ Customer Submits Application
 │     username            VARCHAR(100) UNIQUE NOT NULL    │
 │     password_hash       VARCHAR(255) NOT NULL (bcrypt)  │
 │     email               VARCHAR(255) UNIQUE NOT NULL    │
-│     role                VARCHAR(20)  DEFAULT 'admin'    │
+│     full_name           VARCHAR(255) NOT NULL           │
+│     role                VARCHAR(20)  DEFAULT 'reviewer' │
+│     permissions         JSONB        DEFAULT []         │
+│     is_active           BOOLEAN      DEFAULT TRUE       │
 │     two_factor_secret   VARCHAR(255) NULL (TOTP)        │
 │     last_login          TIMESTAMP    NULL               │
+│     failed_login_attempts INTEGER    DEFAULT 0          │
+│     locked_until        TIMESTAMP    NULL               │
+│     created_at          TIMESTAMP    DEFAULT NOW()      │
+└─────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────┐
+│         application_notes (Review Comments)             │
+├─────────────────────────────────────────────────────────┤
+│ PK  id                  UUID                            │
+│ FK  application_id      UUID → kyc_applications.id      │
+│ FK  admin_user_id       UUID → admin_users.id           │
+│     note_type           VARCHAR(50)  DEFAULT 'general'  │
+│     note_text           TEXT         NOT NULL           │
+│     is_internal         BOOLEAN      DEFAULT TRUE       │
+│     created_at          TIMESTAMP    DEFAULT NOW()      │
+│     updated_at          TIMESTAMP    DEFAULT NOW()      │
+└─────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────┐
+│             documents (File Metadata)                   │
+├─────────────────────────────────────────────────────────┤
+│ PK  id                  UUID                            │
+│ FK  application_id      UUID → kyc_applications.id      │
+│     document_type       VARCHAR(50)  NOT NULL           │
+│                         [id_document/selfie/address_proof]│
+│     file_name           VARCHAR(255) NULL               │
+│     file_size           INTEGER      NULL               │
+│     mime_type           VARCHAR(100) NULL               │
+│     storage_path        TEXT         NULL               │
+│     uploaded_at         TIMESTAMP    DEFAULT NOW()      │
+│     is_verified         BOOLEAN      DEFAULT FALSE      │
+│     verification_notes  TEXT         NULL               │
 └─────────────────────────────────────────────────────────┘
 ```
 
-**Additional Tables:**
+**Complete Table Summary:**
 
-- `documents` - Document metadata & storage paths
-- `address_proofs` - Detailed address information
-- `notifications` - Email/SMS delivery log
-- `fraud_indicators` - Fraud detection results
+| # | Table Name             | Purpose                  | Row Count (Typical) |
+|---|------------------------|--------------------------|---------------------|
+| 1 | `users`                | Customer account data    | 10,000+             |
+| 2 | `kyc_applications`     | Main application records | 10,000+             |
+| 3 | `documents`            | Uploaded file metadata   | 30,000+ (3 per app) |
+| 4 | `extracted_data`       | AI OCR results           | 10,000+             |
+| 5 | `selfie_verifications` | Face match results       | 10,000+             |
+| 6 | `risk_assessments`     | AI risk analysis         | 10,000+             |
+| 7 | `audit_logs`           | Complete activity trail  | 100,000+            |
+| 8 | `admin_users`          | Admin authentication     | 10-50               |
+| 9 | `application_notes`    | Review comments          | 5,000+              |
+
+**Database Statistics:**
+
+- **Total Tables:** 9 core tables
+- **Total Indexes:** 12+ (documented below)
+- **Materialized Views:** 2+ (for analytics)
+- **Sequences:** 1 (application number generator)
+- **Functions:** 3 (triggers for automation)
+- **Storage Engine:** PostgreSQL 12+ (ACID compliant)
 
 ### 3.2 Database Indexes (Performance Optimization)
 
