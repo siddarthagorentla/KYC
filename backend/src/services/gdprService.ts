@@ -45,7 +45,8 @@ class GDPRService {
                     name: application.idData?.fullName || application.addressData?.fullName,
                     dateOfBirth: application.idData?.dateOfBirth,
                     address: application.addressData?.address,
-                    documentNumber: application.idData?.documentId,
+                    documentNumber: application.idData?.documentNumber || application.idData?.documentId,
+                    nationality: application.idData?.nationality,
                 },
                 applicationDetails: {
                     status: application.status,

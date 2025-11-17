@@ -269,8 +269,13 @@ const ApplicationDetailModal: React.FC<ApplicationDetailModalProps> = ({
                                                 {Object.entries(application.idData).map(([key, value]) => (
                                                     <div key={key} className="flex justify-between">
                                                         <span className="font-medium text-blue-700">{key}:</span>
-                                                        <span
-                                                            className="text-blue-900">{typeof value === 'boolean' ? (value ? 'Yes' : 'No') : String(value)}</span>
+                                                        <span className="text-blue-900">
+                                                            {key === 'dateOfBirth'
+                                                                ? formatDateOfBirth(String(value))
+                                                                : typeof value === 'boolean'
+                                                                    ? (value ? 'Yes' : 'No')
+                                                                    : String(value)}
+                                                        </span>
                                                     </div>
                                                 ))}
                                             </div>

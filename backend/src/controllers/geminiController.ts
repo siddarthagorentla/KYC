@@ -187,8 +187,12 @@ export const extractDocument = async (req: Request, res: Response) => {
 
         if (documentType === 'ID') {
             promptText = `
-                Extract the following details from this ${req.file.mimetype === 'application/pdf' ? 'PDF document' : 'image'}: Full Name, Date of Birth (in YYYY-MM-DD format), and Document ID Number.
-                IMPORTANT: The Date of Birth MUST be in YYYY-MM-DD format (e.g., 2003-05-15). If you can only see the year, use YYYY-01-01 format.
+                Extract the following details from this ${req.file.mimetype === 'application/pdf' ? 'PDF document' : 'image'}: Full Name, Date of Birth (in YYYY-MM-DD format), Document Number, and Nationality.
+                IMPORTANT: 
+                - The Date of Birth MUST be in YYYY-MM-DD format (e.g., 2003-02-14). 
+                - If you can only see the year, use YYYY-01-01 format.
+                - Extract the nationality or country from the document (e.g., "Indian", "India", "American", etc.)
+                - The document number should be the ID/passport/license number
                 Assess its validity based on visual cues. Is it blurry? Does it look like a real, unaltered ID?
                 ${req.file.mimetype === 'application/pdf' ? 'If this is a scanned PDF, extract text carefully from all pages.' : ''}
             `;
@@ -197,13 +201,14 @@ export const extractDocument = async (req: Request, res: Response) => {
                 responseSchema: {
                     type: "OBJECT",
                     properties: {
-                      fullName: { type: "STRING" },
-                      dateOfBirth: { type: "STRING" },
-                      documentId: { type: "STRING" },
-                      isValid: { type: "BOOLEAN" },
-                      validationNotes: { type: "STRING" },
-                    }, 
-                    required: ['fullName', 'dateOfBirth', 'documentId', 'isValid', 'validationNotes'],
+                        fullName: {type: "STRING"},
+                        dateOfBirth: {type: "STRING"},
+                        documentNumber: {type: "STRING"},
+                        nationality: {type: "STRING"},
+                        isValid: {type: "BOOLEAN"},
+                        validationNotes: {type: "STRING"},
+                    },
+                    required: ['fullName', 'dateOfBirth', 'documentNumber', 'nationality', 'isValid', 'validationNotes'],
                 } as any,
             };
         } else { // Address Proof
@@ -377,7 +382,7 @@ export const assessRiskWithAI = async (req: Request, res: Response) => {
             }
         }
 
-        // Normalize date format - ensure YYYY-MM-DD
+        // Normalize date format - ensure YYYY-MM-DD (no timezone conversion)
         if (idData.dateOfBirth) {
             const dob = idData.dateOfBirth;
             console.log('🔍 DEBUG - Original DOB from frontend:', dob);
@@ -387,16 +392,33 @@ export const assessRiskWithAI = async (req: Request, res: Response) => {
                 idData.dateOfBirth = `${dob}-01-01`;
                 console.log('⚠️  Normalized year-only DOB to:', idData.dateOfBirth);
             }
-            // Check if it's in different format and try to parse
-            else if (!/^\d{4}-\d{2}-\d{2}$/.test(dob)) {
-                // Try to parse other formats
+            // Check if it's already in YYYY-MM-DD format
+            else if (/^\d{4}-\d{2}-\d{2}$/.test(dob)) {
+                // Already in correct format, no change needed
+                console.log('✅ DOB already in YYYY-MM-DD format:', dob);
+            }
+            // Check if it's an ISO timestamp with timezone
+            else if (dob.includes('T') || dob.includes('Z')) {
+                // Parse ISO timestamp and extract date only (no timezone conversion)
+                const datePart = dob.split('T')[0]; // Gets YYYY-MM-DD part before 'T'
+                if (/^\d{4}-\d{2}-\d{2}$/.test(datePart)) {
+                    idData.dateOfBirth = datePart;
+                    console.log('✅ Extracted date from ISO timestamp:', datePart);
+                } else {
+                    console.error('❌ Invalid ISO timestamp format:', dob);
+                    return res.status(400).json({error: 'Invalid date of birth format.'});
+                }
+            }
+            // Try to parse other formats
+            else {
                 const parsedDate = new Date(dob);
                 if (!isNaN(parsedDate.getTime())) {
-                    const year = parsedDate.getFullYear();
-                    const month = String(parsedDate.getMonth() + 1).padStart(2, '0');
-                    const day = String(parsedDate.getDate()).padStart(2, '0');
+                    // Use UTC to avoid timezone issues
+                    const year = parsedDate.getUTCFullYear();
+                    const month = String(parsedDate.getUTCMonth() + 1).padStart(2, '0');
+                    const day = String(parsedDate.getUTCDate()).padStart(2, '0');
                     idData.dateOfBirth = `${year}-${month}-${day}`;
-                    console.log('⚠️  Normalized DOB to:', idData.dateOfBirth);
+                    console.log('⚠️  Parsed and normalized DOB to:', idData.dateOfBirth);
                 } else {
                     console.error('❌ Invalid date format:', dob);
                     return res.status(400).json({error: 'Invalid date of birth format. Expected YYYY-MM-DD.'});

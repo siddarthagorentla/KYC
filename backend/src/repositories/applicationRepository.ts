@@ -65,13 +65,14 @@ export class ApplicationRepository {
             await client.query(
                 `INSERT INTO extracted_data (
                     id, application_id, full_name, date_of_birth, 
-                    document_number, address, is_valid, validation_notes
-                ) VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7)`,
+                    document_number, nationality, address, is_valid, validation_notes
+                ) VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8)`,
                 [
                     app.id,
                     app.idData.fullName,
                     dateOfBirth,
-                    app.idData.documentId,
+                    app.idData.documentNumber || app.idData.documentId, // Support both field names
+                    app.idData.nationality || 'N/A',
                     app.addressData.address,
                     app.idData.isValid && app.addressData.isValid,
                     `ID: ${app.idData.validationNotes} | Address: ${app.addressData.validationNotes}`
@@ -145,6 +146,7 @@ export class ApplicationRepository {
                     ed.full_name,
                     ed.date_of_birth,
                     ed.document_number,
+                    ed.nationality,
                     ed.address,
                     ed.validation_notes,
                     sv.is_match,
@@ -163,7 +165,8 @@ export class ApplicationRepository {
                 idData: {
                     fullName: row.full_name,
                     dateOfBirth: row.date_of_birth,
-                    documentId: row.document_number,
+                    documentNumber: row.document_number,
+                    nationality: row.nationality,
                     isValid: true,
                     validationNotes: row.validation_notes || ''
                 },
@@ -208,6 +211,7 @@ export class ApplicationRepository {
                     ed.full_name,
                     ed.date_of_birth,
                     ed.document_number,
+                    ed.nationality,
                     ed.address,
                     ed.validation_notes,
                     sv.is_match,
@@ -238,7 +242,8 @@ export class ApplicationRepository {
                 idData: {
                     fullName: row.full_name,
                     dateOfBirth: row.date_of_birth,
-                    documentId: row.document_number,
+                    documentNumber: row.document_number,
+                    nationality: row.nationality,
                     isValid: true,
                     validationNotes: row.validation_notes || ''
                 },

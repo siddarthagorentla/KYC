@@ -317,7 +317,7 @@ const ReviewStep: React.FC<ReviewStepProps> = ({
                                      onEdit={(value) => handleIdDataEdit('fullName', value)}/>
                     <EditableDataRow label="Date of Birth" value={editableIdData?.dateOfBirth}
                                      onEdit={(value) => handleIdDataEdit('dateOfBirth', value)}/>
-                    <EditableDataRow label="Document ID" value={editableIdData?.documentId}
+                    <EditableDataRow label="Document ID" value={editableIdData?.documentNumber || editableIdData?.documentId}
                                      onEdit={(value) => handleIdDataEdit('documentId', value)}/>
                     <DataRow label="AI Validation" value={editableIdData?.validationNotes}/>
             </div>

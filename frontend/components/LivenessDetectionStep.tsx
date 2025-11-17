@@ -431,115 +431,7 @@ const LivenessDetectionStep: React.FC<LivenessDetectionStepProps> = ({
                     )}
                 </AnimatePresence>
 
-                {/* Challenge Display Overlay */}
-                <AnimatePresence>
-                    {showChallenge && currentChallenge && (
-                        <motion.div
-                            initial={{opacity: 0, y: -20}}
-                            animate={{opacity: 1, y: 0}}
-                            exit={{opacity: 0, y: -20}}
-                            className="absolute top-0 left-0 right-0 z-20"
-                        >
-                            {/* Challenge Instruction Banner */}
-                            <motion.div
-                                animate={{
-                                    scale: [1, 1.05, 1],
-                                }}
-                                transition={{
-                                    duration: 1,
-                                    repeat: Infinity,
-                                    ease: "easeInOut"
-                                }}
-                                className="m-3 p-4 bg-gradient-to-r from-orange-500 via-red-500 to-pink-600 rounded-xl shadow-2xl"
-                            >
-                                <div className="flex items-center gap-3">
-                                    <motion.span
-                                        animate={{rotate: [0, 10, -10, 0]}}
-                                        transition={{duration: 0.5, repeat: Infinity, repeatDelay: 1}}
-                                        className="text-4xl"
-                                    >
-                                        {currentChallenge.icon}
-                                    </motion.span>
-                                    <div className="flex-1">
-                                        <p className="text-xs font-bold text-white/80 uppercase tracking-wide">
-                                            Challenge:
-                                        </p>
-                                        <p className="text-base font-black text-white leading-tight">
-                                            {currentChallenge.instruction}
-                                        </p>
-                                    </div>
-                                </div>
-
-                                {/* Timer Progress Bar */}
-                                <div className="mt-3">
-                                    <div className="flex items-center justify-between mb-1">
-                                        <span className="text-xs font-bold text-white/80">Time Remaining:</span>
-                                        <span className="text-sm font-black text-white">{challengeTimer}s</span>
-                                    </div>
-                                    <div className="h-2 bg-white/30 rounded-full overflow-hidden">
-                                        <motion.div
-                                            className="h-full bg-white rounded-full"
-                                            initial={{width: '100%'}}
-                                            animate={{width: `${(challengeTimer / currentChallenge.duration) * 100}%`}}
-                                            transition={{duration: 0.3}}
-                                        />
-                                    </div>
-                                </div>
-                            </motion.div>
-
-                            {/* Animated Arrow Indicators (based on challenge) */}
-                            {currentChallenge.id === 'tilt_left' && (
-                                <motion.div
-                                    animate={{x: [-10, 10, -10]}}
-                                    transition={{duration: 1, repeat: Infinity}}
-                                    className="absolute left-4 top-1/2 transform -translate-y-1/2"
-                                >
-                                    <span className="text-6xl">⬅️</span>
-                                </motion.div>
-                            )}
-
-                            {currentChallenge.id === 'tilt_right' && (
-                                <motion.div
-                                    animate={{x: [10, -10, 10]}}
-                                    transition={{duration: 1, repeat: Infinity}}
-                                    className="absolute right-4 top-1/2 transform -translate-y-1/2"
-                                >
-                                    <span className="text-6xl">➡️</span>
-                                </motion.div>
-                            )}
-
-                            {currentChallenge.id === 'move_closer' && (
-                                <motion.div
-                                    animate={{scale: [1, 1.3, 1]}}
-                                    transition={{duration: 1, repeat: Infinity}}
-                                    className="absolute bottom-20 left-1/2 transform -translate-x-1/2"
-                                >
-                                    <span className="text-6xl">🔍</span>
-                                </motion.div>
-                            )}
-
-                            {currentChallenge.id === 'move_away' && (
-                                <motion.div
-                                    animate={{scale: [1.3, 1, 1.3]}}
-                                    transition={{duration: 1, repeat: Infinity}}
-                                    className="absolute bottom-20 left-1/2 transform -translate-x-1/2"
-                                >
-                                    <span className="text-6xl">📏</span>
-                                </motion.div>
-                            )}
-
-                            {currentChallenge.id === 'smile' && (
-                                <motion.div
-                                    animate={{scale: [1, 1.2, 1], rotate: [0, 10, -10, 0]}}
-                                    transition={{duration: 1, repeat: Infinity}}
-                                    className="absolute bottom-20 left-1/2 transform -translate-x-1/2"
-                                >
-                                    <span className="text-6xl">😊</span>
-                                </motion.div>
-                            )}
-                        </motion.div>
-                    )}
-                </AnimatePresence>
+                {/* Challenge Display Overlay - REMOVED FROM CAMERA */}
 
                 {/* Countdown Overlay */}
                 <AnimatePresence>
@@ -611,6 +503,125 @@ const LivenessDetectionStep: React.FC<LivenessDetectionStepProps> = ({
           )}
         </div>
       </motion.div>
+
+        {/* Challenge Banner - Outside Camera Area - Professional Design */}
+            <AnimatePresence>
+                {showChallenge && currentChallenge && (
+                    <motion.div
+                        initial={{opacity: 0, y: 20}}
+                        animate={{opacity: 1, y: 0}}
+                        exit={{opacity: 0, y: -20}}
+                        className="mt-6 w-full max-w-3xl"
+                    >
+                        <div
+                            className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-blue-900 to-indigo-900 border-2 border-blue-400/30 shadow-2xl">
+                            {/* Animated background effect */}
+                            <div
+                                className="absolute inset-0 bg-gradient-to-r from-blue-500/10 via-purple-500/10 to-pink-500/10 animate-pulse"/>
+
+                            <div className="relative p-6">
+                                <div className="flex items-center justify-between gap-4">
+                                    {/* Left: Challenge Icon and Text */}
+                                    <div className="flex items-center gap-4 flex-1">
+                                        <motion.div
+                                            animate={{
+                                                scale: [1, 1.2, 1],
+                                                rotate: [0, 5, -5, 0]
+                                            }}
+                                            transition={{
+                                                duration: 2,
+                                                repeat: Infinity,
+                                                ease: "easeInOut"
+                                            }}
+                                            className="flex-shrink-0 w-16 h-16 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center shadow-lg"
+                                        >
+                                            <span className="text-4xl">{currentChallenge.icon}</span>
+                                        </motion.div>
+
+                                        <div className="flex-1">
+                                            <p className="text-sm font-semibold text-blue-300 uppercase tracking-wider mb-1">
+                                                Challenge Instruction
+                                            </p>
+                                            <p className="text-xl font-bold text-white leading-tight">
+                                                {currentChallenge.instruction}
+                                            </p>
+                                            <p className="text-sm text-blue-200 mt-1">
+                                                {currentChallenge.description}
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    {/* Right: Timer Display */}
+                                    <div className="flex-shrink-0 text-center">
+                                        <div className="relative">
+                                            <motion.div
+                                                animate={{
+                                                    scale: challengeTimer <= 3 ? [1, 1.1, 1] : 1,
+                                                }}
+                                                transition={{
+                                                    duration: 0.5,
+                                                    repeat: challengeTimer <= 3 ? Infinity : 0
+                                                }}
+                                                className={`w-20 h-20 rounded-full flex items-center justify-center shadow-2xl ${
+                                                    challengeTimer <= 3
+                                                        ? 'bg-gradient-to-br from-red-500 to-pink-600'
+                                                        : 'bg-gradient-to-br from-green-500 to-emerald-600'
+                                                }`}
+                                            >
+                                            <span className="text-3xl font-black text-white">
+                                                {challengeTimer}
+                                            </span>
+                                            </motion.div>
+                                            <motion.div
+                                                className="absolute inset-0 rounded-full border-4 border-white/30"
+                                                animate={{
+                                                    scale: [1, 1.3],
+                                                    opacity: [0.5, 0]
+                                                }}
+                                                transition={{
+                                                    duration: 1,
+                                                    repeat: Infinity,
+                                                    ease: "easeOut"
+                                                }}
+                                            />
+                                        </div>
+                                        <p className="text-xs font-semibold text-blue-300 mt-2 uppercase tracking-wide">
+                                            Seconds Left
+                                        </p>
+                                    </div>
+                                </div>
+
+                                {/* Progress Bar */}
+                                <div className="mt-5">
+                                    <div className="h-2 bg-slate-700/50 rounded-full overflow-hidden">
+                                        <motion.div
+                                            className={`h-full rounded-full ${
+                                                challengeTimer <= 3
+                                                    ? 'bg-gradient-to-r from-red-500 to-pink-600'
+                                                    : 'bg-gradient-to-r from-green-500 to-emerald-600'
+                                            }`}
+                                            initial={{width: '100%'}}
+                                            animate={{width: `${(challengeTimer / currentChallenge.duration) * 100}%`}}
+                                            transition={{duration: 0.3, ease: "linear"}}
+                                        />
+                                    </div>
+                                </div>
+
+                                {/* Warning for low time */}
+                                {challengeTimer <= 3 && (
+                                    <motion.p
+                                        initial={{opacity: 0}}
+                                        animate={{opacity: 1}}
+                                        className="mt-3 text-center text-sm font-bold text-red-300"
+                                    >
+                                        ⚠️ Complete the action now!
+                                    </motion.p>
+                                )}
+                            </div>
+                        </div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
 
         {/* Action Buttons */}
         <motion.div

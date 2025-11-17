@@ -27,7 +27,9 @@ export enum DocumentType {
 export interface DocumentData {
   fullName?: string;
   dateOfBirth?: string;
-  documentId?: string;
+  documentId?: string; // Legacy field (kept for backward compatibility)
+    documentNumber?: string; // New field (consistent naming)
+    nationality?: string; // Extracted nationality/country
   address?: string;
   isValid: boolean;
   validationNotes: string;

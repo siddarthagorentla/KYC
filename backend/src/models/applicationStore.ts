@@ -9,7 +9,9 @@ export interface Application {
     idData: {
         fullName?: string;
         dateOfBirth?: string;
-        documentId?: string;
+        documentId?: string; // Legacy field (kept for backward compatibility)
+        documentNumber?: string; // New field (consistent naming)
+        nationality?: string; // Extracted nationality/country
         isValid: boolean;
         validationNotes: string;
     };
