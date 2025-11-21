@@ -16,11 +16,8 @@
 - [Key Features](#-key-features)
 - [Tech Stack](#-tech-stack)
 - [Installation Guide](#-installation-guide)
-- [Documentation](#-documentation)
-- [Architecture](#-architecture)
-- [Impact & Metrics](#-impact--metrics)
-- [Hackathon Submission](#-hackathon-submission)
-- [License](#-license)
+
+
 
 ---
 
@@ -1062,12 +1059,7 @@ Notification Service (Email/SMS)
 Result Returned to Customer
 ```
 
----
 
-
-## 🤝 Contributing
-
-We welcome contributions! Please read our [Contributing Guide](CONTRIBUTING.md) for details.
 
 ### Development Setup
 
