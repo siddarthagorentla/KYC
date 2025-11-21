@@ -977,7 +977,7 @@ npm start
 
 ---
 
-## 🎬 Demo
+
 
 ### Customer Flow (30 seconds)
 
