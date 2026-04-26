@@ -67,6 +67,7 @@ export interface AdminApplication {
     addressImage?: string;
     selfieImage?: string;
     auditLog?: string[];
+    xaiExplanation?: any;
     manualReview?: {
         reviewedAt: string;
         reviewedBy: string;

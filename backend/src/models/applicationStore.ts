@@ -1,5 +1,30 @@
 // backend/src/models/applicationStore.ts
 
+// XAI (Explainable AI) - Factor-by-factor risk breakdown
+export interface XAIFactor {
+    name: string;           // e.g. "Document Authenticity"
+    score: number;          // 0-100, higher = safer
+    maxScore: number;       // Always 100
+    impact: 'positive' | 'negative' | 'neutral';
+    weight: number;         // How much this factor contributes to final score (0-1)
+    description: string;    // Human-readable explanation
+    details: string[];      // Bullet-point evidence items
+}
+
+export interface XAIExplanation {
+    factors: XAIFactor[];
+    overallScore: number;           // Weighted composite (0-100)
+    riskLevel: string;              // 'low', 'medium', 'high'
+    summary: string;                // 1-2 sentence plain-english summary
+    decisionBoundary: {
+        approvalThreshold: number;  // Score above this = approved
+        reviewThreshold: number;    // Score above this but below approval = review
+    };
+    modelVersion: string;           // Which Gemini model was used
+    assessedAt: string;             // ISO timestamp
+    confidenceLevel: string;        // 'high', 'medium', 'low' — how confident the AI is
+}
+
 export interface Application {
     id: string;
     status: 'approved' | 'pending_review' | 'rejected';
@@ -33,6 +58,9 @@ export interface Application {
         riskLevel: string;
         justification: string;
     };
+
+    // XAI - Explainable AI breakdown
+    xaiExplanation?: XAIExplanation;
 
     // Document images (base64)
     idImage: string;

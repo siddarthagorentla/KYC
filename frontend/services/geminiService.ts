@@ -4,7 +4,7 @@
 // where network requests to your backend server should be made.
 
 // THE FIX: Change the path from './types' to '../types' to go up one directory.
-import { DocumentData, RiskProfile, SelfieVerificationResult } from '../types';
+import { DocumentData, RiskProfile, SelfieVerificationResult, XAIExplanation } from '../types';
 
 // Define the base URL of your backend server.
 // This makes it easy to change if your port is different or for production.
@@ -106,7 +106,7 @@ export const verifySelfie = async (idFile: File, selfieFile: File, phone?: strin
  * @param auditLog The complete audit trail.
  * @param email Customer email for notifications.
  * @param phone Customer phone for SMS notifications.
- * @returns A promise that resolves to the final RiskProfile with applicationId.
+ * @returns A promise that resolves to the final RiskProfile with applicationId and XAI data.
  */
 export const assessRisk = async (
     idData: DocumentData,
@@ -118,7 +118,7 @@ export const assessRisk = async (
     auditLog?: string[],
     email?: string,
     phone?: string
-): Promise<RiskProfile & { applicationId?: string }> => {
+): Promise<RiskProfile & { applicationId?: string; xaiExplanation?: XAIExplanation }> => {
     try {
         // Use the absolute URL to your backend
         const response = await fetch(`${API_BASE_URL}/api/gemini/assess-risk`, {

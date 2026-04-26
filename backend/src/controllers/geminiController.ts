@@ -2,7 +2,7 @@
 
 import { Request, Response } from 'express';
 import { GoogleGenerativeAI, Part, GenerationConfig } from '@google/generative-ai';
-import {applications, Application} from '../models/applicationStore.js';
+import {applications, Application, XAIExplanation, XAIFactor} from '../models/applicationStore.js';
 import {ApplicationRepository} from '../repositories/applicationRepository.js';
 import crypto from 'crypto';
 import {
@@ -427,7 +427,7 @@ export const assessRiskWithAI = async (req: Request, res: Response) => {
         }
 
         const prompt = `
-            Assess the KYC data below and provide a risk profile.
+            Assess the KYC data below and provide a risk profile WITH a detailed factor-by-factor breakdown.
             
             ID Document Data: ${JSON.stringify(idData, null, 2)}
             Address Proof Data: ${JSON.stringify(addressData, null, 2)}
@@ -438,7 +438,19 @@ export const assessRiskWithAI = async (req: Request, res: Response) => {
             2.  **Medium Risk:** Face match confidence is 'Low' or 'Medium'. Minor name discrepancy (e.g., missing middle name).
             3.  **Low Risk:** Face match is true with 'High' confidence. All data is consistent and both documents were flagged as valid.
 
-            Provide a risk level. The risk level must be one of the following exact strings: 'low', 'medium', or 'high'. Also provide a brief justification for your decision.
+            You MUST provide:
+            1. riskLevel: one of 'low', 'medium', or 'high'
+            2. justification: brief explanation of the overall decision
+            3. overallScore: a number 0-100 (100 = safest, 0 = riskiest)
+            4. confidenceLevel: 'high', 'medium', or 'low' — how confident you are in this assessment
+            5. summary: a 1-2 sentence plain-English summary a customer could understand
+            6. xaiFactors: an array of EXACTLY 6 risk factors, each with:
+               - name: the factor name (use these exact names: "Document Authenticity", "Face Match Verification", "Data Consistency", "Document Validity", "Identity Confidence", "Address Verification")
+               - score: 0-100 (100 = best/safest)
+               - impact: 'positive', 'negative', or 'neutral'
+               - weight: how important this factor is to the overall decision (0.0 to 1.0, all weights should sum to approximately 1.0)
+               - description: one sentence explaining this factor's assessment
+               - details: array of 1-3 bullet-point evidence strings explaining why this score was given
         `;
         
         const generationConfig: GenerationConfig = {
@@ -447,9 +459,30 @@ export const assessRiskWithAI = async (req: Request, res: Response) => {
                 type: "OBJECT",
                 properties: {
                     riskLevel: { type: "STRING" },
-                    justification: { type: "STRING" }
+                    justification: { type: "STRING" },
+                    overallScore: { type: "NUMBER" },
+                    confidenceLevel: { type: "STRING" },
+                    summary: { type: "STRING" },
+                    xaiFactors: {
+                        type: "ARRAY",
+                        items: {
+                            type: "OBJECT",
+                            properties: {
+                                name: { type: "STRING" },
+                                score: { type: "NUMBER" },
+                                impact: { type: "STRING" },
+                                weight: { type: "NUMBER" },
+                                description: { type: "STRING" },
+                                details: {
+                                    type: "ARRAY",
+                                    items: { type: "STRING" }
+                                }
+                            },
+                            required: ['name', 'score', 'impact', 'weight', 'description', 'details']
+                        }
+                    }
                 },
-                required: ['riskLevel', 'justification']
+                required: ['riskLevel', 'justification', 'overallScore', 'confidenceLevel', 'summary', 'xaiFactors']
             } as any,
         };
 
@@ -462,6 +495,35 @@ export const assessRiskWithAI = async (req: Request, res: Response) => {
 
         const riskProfile = JSON.parse(result.response.text());
         logRiskAssessment('temp-app-id', riskProfile.riskLevel.toLowerCase() as 'low' | 'medium' | 'high', 0.5, riskProfile.justification);
+
+        // ============================================
+        // BUILD XAI (Explainable AI) EXPLANATION
+        // ============================================
+        const xaiFactors: XAIFactor[] = (riskProfile.xaiFactors || []).map((f: any) => ({
+            name: f.name || 'Unknown Factor',
+            score: Math.min(100, Math.max(0, Number(f.score) || 0)),
+            maxScore: 100,
+            impact: ['positive', 'negative', 'neutral'].includes(f.impact) ? f.impact : 'neutral',
+            weight: Math.min(1, Math.max(0, Number(f.weight) || 0.15)),
+            description: f.description || '',
+            details: Array.isArray(f.details) ? f.details : [],
+        }));
+
+        const xaiExplanation: XAIExplanation = {
+            factors: xaiFactors,
+            overallScore: Math.min(100, Math.max(0, Number(riskProfile.overallScore) || 50)),
+            riskLevel: riskProfile.riskLevel?.toLowerCase() || 'medium',
+            summary: riskProfile.summary || riskProfile.justification || '',
+            decisionBoundary: {
+                approvalThreshold: 70,
+                reviewThreshold: 40,
+            },
+            modelVersion: 'gemini-2.5-pro',
+            assessedAt: new Date().toISOString(),
+            confidenceLevel: riskProfile.confidenceLevel || 'medium',
+        };
+
+        console.log(`🧠 XAI Explanation generated: ${xaiFactors.length} factors, overall score: ${xaiExplanation.overallScore}/100`);
 
         // Determine status based on risk level (lowercase to match database constraint)
         let status: 'approved' | 'pending_review' | 'rejected';
@@ -488,6 +550,7 @@ export const assessRiskWithAI = async (req: Request, res: Response) => {
             addressData,
             selfieResult,
             riskProfile,
+            xaiExplanation,
             idImage: idImage || '',
             addressImage: addressImage || '',
             selfieImage: selfieImage || '',
@@ -621,7 +684,7 @@ export const assessRiskWithAI = async (req: Request, res: Response) => {
             console.error('⚠️  Notification error (application still saved):', notifError?.message || notifError);
         }
 
-        res.status(200).json({...riskProfile, applicationId});
+        res.status(200).json({...riskProfile, applicationId, xaiExplanation});
 
     } catch (error) {
         logSystemError(error as Error, 'Error in assessRiskWithAI');

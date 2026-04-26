@@ -1,7 +1,8 @@
 //ResultStep
 
 import React from 'react';
-import { KYCResult, RiskLevel } from '../types';
+import { KYCResult, RiskLevel, XAIExplanation as XAIExplanationType } from '../types';
+import XAIExplanationComponent from './XAIExplanation';
 import CheckCircleIcon from './icons/CheckCircleIcon';
 import InformationCircleIcon from './icons/InformationCircleIcon';
 import ExclamationTriangleIcon from './icons/ExclamationTriangleIcon';
@@ -107,6 +108,14 @@ const ResultStep: React.FC<ResultStepProps> = ({result, auditLog, onRestart, app
               </p>
           )}
       </div>
+
+      {/* XAI Explanation - Customer View */}
+      {result.profile.xaiExplanation && (
+          <XAIExplanationComponent
+              explanation={result.profile.xaiExplanation}
+              compact={true}
+          />
+      )}
 
       <AuditTrail log={auditLog} />
 

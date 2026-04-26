@@ -61,10 +61,36 @@ export enum RiskLevel {
     HIGH = 'High'
 }
 
+// XAI (Explainable AI) Types
+export interface XAIFactor {
+    name: string;
+    score: number;
+    maxScore: number;
+    impact: 'positive' | 'negative' | 'neutral';
+    weight: number;
+    description: string;
+    details: string[];
+}
+
+export interface XAIExplanation {
+    factors: XAIFactor[];
+    overallScore: number;
+    riskLevel: string;
+    summary: string;
+    decisionBoundary: {
+        approvalThreshold: number;
+        reviewThreshold: number;
+    };
+    modelVersion: string;
+    assessedAt: string;
+    confidenceLevel: string;
+}
+
 export interface RiskProfile {
     riskLevel: RiskLevel;
     justification: string;
     applicationId?: string;
+    xaiExplanation?: XAIExplanation;
 }
 
 export interface KYCResult {

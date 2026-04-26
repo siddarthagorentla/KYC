@@ -27,9 +27,9 @@ const PRIMARY_AUTH_TOKEN = process.env.TWILIO_AUTH_TOKEN;
 const PRIMARY_PHONE_NUMBER = process.env.TWILIO_PHONE_NUMBER;
 
 // Secondary Account (Fallback)
-const SECONDARY_ACCOUNT_SID = process.env.TWILIO_ACCOUNT_SID_2 || 'ACd48cecbc21c3662a0f6db1e6845ee320';
-const SECONDARY_AUTH_TOKEN = process.env.TWILIO_AUTH_TOKEN_2 || '60a3c1f17d08cd811c408b83f34aaa9a';
-const SECONDARY_PHONE_NUMBER = process.env.TWILIO_PHONE_NUMBER_2; // You'll need to add this
+const SECONDARY_ACCOUNT_SID = process.env.TWILIO_ACCOUNT_SID_2;
+const SECONDARY_AUTH_TOKEN = process.env.TWILIO_AUTH_TOKEN_2;
+const SECONDARY_PHONE_NUMBER = process.env.TWILIO_PHONE_NUMBER_2;
 
 // Initialize primary account
 if (PRIMARY_ACCOUNT_SID && PRIMARY_AUTH_TOKEN && PRIMARY_PHONE_NUMBER) {

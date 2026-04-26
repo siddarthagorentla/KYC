@@ -14,10 +14,12 @@ import {
     Mail,
     Phone,
     MapPin,
-    Building
+    Building,
+    Lightbulb
 } from 'lucide-react';
 import {AdminApplication, getApplicationById, adjudicateApplication} from '../services/adminService';
 import Spinner from '../components/Spinner';
+import XAIExplanationComponent from '../components/XAIExplanation';
 
 interface ApplicationDetailModalProps {
     applicationId: string;
@@ -33,7 +35,7 @@ const ApplicationDetailModal: React.FC<ApplicationDetailModalProps> = ({
     const [application, setApplication] = useState<AdminApplication | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [activeTab, setActiveTab] = useState<'personal' | 'documents' | 'risk'>('personal');
+    const [activeTab, setActiveTab] = useState<'personal' | 'documents' | 'risk' | 'explain'>('personal');
     const [selectedImage, setSelectedImage] = useState<string | null>(null);
     const [isAdjudicating, setIsAdjudicating] = useState(false);
     const [adjudicationNotes, setAdjudicationNotes] = useState('');
@@ -79,6 +81,7 @@ const ApplicationDetailModal: React.FC<ApplicationDetailModalProps> = ({
         {id: 'personal', label: 'Personal Info', icon: User},
         {id: 'documents', label: 'Documents', icon: FileText},
         {id: 'risk', label: 'Risk Assessment', icon: Shield},
+        {id: 'explain', label: 'AI Explain', icon: Lightbulb},
     ];
 
     const getRiskColor = (riskLevel: string) => {
@@ -385,6 +388,34 @@ const ApplicationDetailModal: React.FC<ApplicationDetailModalProps> = ({
                                     ) : (
                                         <div className="text-center py-12 text-gray-500">
                                             No risk assessment data available
+                                        </div>
+                                    )}
+                                </motion.div>
+                            )}
+
+                            {/* AI Explainability Tab */}
+                            {activeTab === 'explain' && (
+                                <motion.div
+                                    key="explain"
+                                    initial={{opacity: 0, x: -20}}
+                                    animate={{opacity: 1, x: 0}}
+                                    exit={{opacity: 0, x: 20}}
+                                    className="space-y-6"
+                                >
+                                    {application.xaiExplanation ? (
+                                        <XAIExplanationComponent
+                                            explanation={application.xaiExplanation}
+                                            compact={false}
+                                        />
+                                    ) : (
+                                        <div className="text-center py-12">
+                                            <div className="inline-flex items-center justify-center w-16 h-16 bg-gray-100 dark:bg-gray-800 rounded-full mb-4">
+                                                <Lightbulb className="w-8 h-8 text-gray-400" />
+                                            </div>
+                                            <p className="text-gray-500 dark:text-gray-400 font-medium">No XAI data available</p>
+                                            <p className="text-sm text-gray-400 dark:text-gray-500 mt-1">
+                                                Explainability data is generated for new applications processed after XAI was enabled.
+                                            </p>
                                         </div>
                                     )}
                                 </motion.div>
